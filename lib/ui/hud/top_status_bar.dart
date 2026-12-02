@@ -54,7 +54,10 @@ class TopStatusBar extends StatelessWidget {
             ? const EdgeInsets.symmetric(horizontal: 5.5, vertical: 5.0)
             : (isMobile
                   ? const EdgeInsets.symmetric(horizontal: 7.0, vertical: 5.5)
-                  : const EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.5));
+                  : const EdgeInsets.symmetric(
+                      horizontal: 10.0,
+                      vertical: 6.5,
+                    ));
         final pillRadius = ultraNarrow ? 10.5 : (isMobile ? 11.0 : 14.0);
         final pillFontSize = ultraNarrow ? 10.5 : (isMobile ? 11.0 : 12.5);
         final pillEmojiSize = ultraNarrow ? 11.5 : (isMobile ? 12.5 : 14.0);
@@ -74,12 +77,14 @@ class TopStatusBar extends StatelessWidget {
           BgmTrack.off => SolvilleIconKind.musicOff,
         };
 
-        final meterDivider = Container(
+        final meterDivider = SizedBox(
           width: 1.2,
           height: ultraNarrow ? 18 : 22,
-          decoration: BoxDecoration(
-            color: const Color(0x446D442B),
-            borderRadius: BorderRadius.circular(1),
+          child: const DecoratedBox(
+            decoration: BoxDecoration(
+              color: Color(0x446D442B),
+              borderRadius: BorderRadius.all(Radius.circular(1)),
+            ),
           ),
         );
 
@@ -225,10 +230,7 @@ class TopStatusBar extends StatelessWidget {
           ),
           SolvillePillButton(
             emoji: controller.bgmTrack.shortEmoji,
-            leadingIcon: SolvilleIcon(
-              kind: bgmIconKind,
-              size: iconSize,
-            ),
+            leadingIcon: SolvilleIcon(kind: bgmIconKind, size: iconSize),
             label: l10n.bgmTrackShortTitle(
               controller.bgmTrack,
               compact: compact,

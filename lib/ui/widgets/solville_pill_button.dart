@@ -124,13 +124,13 @@ class _SolvillePillButtonState extends State<SolvillePillButton> {
                 const BoxShadow(
                   color: SolvilleTheme.focusGlow,
                   blurRadius: 4,
-                  spreadRadius: 2.0,
-                ),
-              if (widget.highlighted)
+                  spreadRadius: 1.5,
+                )
+              else if (widget.highlighted)
                 const BoxShadow(
                   color: Color(0x66FFCA28),
-                  blurRadius: 8,
-                  spreadRadius: 1,
+                  blurRadius: 3.5,
+                  spreadRadius: 0.5,
                 ),
             ],
           )
@@ -149,34 +149,34 @@ class _SolvillePillButtonState extends State<SolvillePillButton> {
             borderRadius: BorderRadius.circular(widget.borderRadius),
             border: Border.all(color: borderColor, width: borderWidth),
             boxShadow: <BoxShadow>[
-              if (_focused)
-                const BoxShadow(
-                  color: SolvilleTheme.focusGlow,
-                  blurRadius: 4,
-                  spreadRadius: 2.0,
-                ),
               BoxShadow(
                 color: lipColor,
                 offset: Offset(0, currentLip),
                 blurRadius: 0,
               ),
-              if (widget.highlighted)
+              if (_focused)
+                const BoxShadow(
+                  color: SolvilleTheme.focusGlow,
+                  blurRadius: 4,
+                  spreadRadius: 1.5,
+                )
+              else if (widget.highlighted)
                 const BoxShadow(
                   color: Color(0x66FFCA28),
-                  blurRadius: 8,
-                  spreadRadius: 1,
+                  blurRadius: 4,
+                  spreadRadius: 0.5,
                 )
               else if (_hovered && !_pressed)
                 const BoxShadow(
                   color: Color(0x33FFCA28),
-                  offset: Offset(0, 2.5),
-                  blurRadius: 6,
+                  offset: Offset(0, 2),
+                  blurRadius: 3.5,
                 )
               else
                 const BoxShadow(
                   color: Color(0x183E2723),
-                  offset: Offset(0, 2.5),
-                  blurRadius: 3,
+                  offset: Offset(0, 2),
+                  blurRadius: 2.5,
                 ),
             ],
           );
@@ -212,71 +212,72 @@ class _SolvillePillButtonState extends State<SolvillePillButton> {
             scale: scale,
             duration: const Duration(milliseconds: 95),
             curve: Curves.easeOutBack,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 85),
-              curve: Curves.easeOutCubic,
-              transform: Matrix4.translationValues(0, hoverOffset, 0),
-              padding: EdgeInsets.only(top: topPad, bottom: currentLip),
-              child: Container(
-                padding: widget.padding,
-                decoration: decoration,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (widget.leadingIcon != null || widget.emoji.isNotEmpty)
-                      widget.leadingIcon ??
-                          Text(
-                            widget.emoji,
-                            style: TextStyle(fontSize: widget.emojiSize),
-                          ),
-                    if (widget.label.isNotEmpty) ...<Widget>[
+            child: Transform.translate(
+              offset: Offset(0, hoverOffset),
+              child: Padding(
+                padding: EdgeInsets.only(top: topPad, bottom: currentLip),
+                child: Container(
+                  padding: widget.padding,
+                  decoration: decoration,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
                       if (widget.leadingIcon != null || widget.emoji.isNotEmpty)
+                        widget.leadingIcon ??
+                            Text(
+                              widget.emoji,
+                              style: TextStyle(fontSize: widget.emojiSize),
+                            ),
+                      if (widget.label.isNotEmpty) ...<Widget>[
+                        if (widget.leadingIcon != null ||
+                            widget.emoji.isNotEmpty)
+                          const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: SolvilleTheme.timberDark,
+                              fontWeight: FontWeight.w800,
+                              fontSize: widget.fontSize,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (widget.badgeEmoji != null &&
+                          widget.badgeEmoji!.isNotEmpty) ...<Widget>[
                         const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: SolvilleTheme.timberDark,
-                            fontWeight: FontWeight.w800,
-                            fontSize: widget.fontSize,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: <Color>[
+                                Color(0xFFFFF176),
+                                Color(0xFFFFB300),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0x888C5320),
+                              width: 1.0,
+                            ),
+                          ),
+                          child: Text(
+                            widget.badgeEmoji!,
+                            style: TextStyle(
+                              fontSize: (widget.emojiSize - 1).clamp(10, 14),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
-                    if (widget.badgeEmoji != null &&
-                        widget.badgeEmoji!.isNotEmpty) ...<Widget>[
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: <Color>[
-                              Color(0xFFFFF176),
-                              Color(0xFFFFB300),
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: const Color(0x888C5320),
-                            width: 1.0,
-                          ),
-                        ),
-                        child: Text(
-                          widget.badgeEmoji!,
-                          style: TextStyle(
-                            fontSize: (widget.emojiSize - 1).clamp(10, 14),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),

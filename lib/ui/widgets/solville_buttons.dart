@@ -198,17 +198,17 @@ class _SolvilleTactileFrameState extends State<_SolvilleTactileFrame> {
             scale: scale,
             duration: const Duration(milliseconds: 95),
             curve: Curves.easeOutBack,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 85),
-              curve: Curves.easeOutCubic,
-              transform: Matrix4.translationValues(0, hoverOffset, 0),
-              padding: EdgeInsets.only(top: topPad, bottom: currentLip),
-              child: widget.builder(
-                context,
-                isDown,
-                enabled && _hovered,
-                enabled && _focused,
-                currentLip,
+            child: Transform.translate(
+              offset: Offset(0, hoverOffset),
+              child: Padding(
+                padding: EdgeInsets.only(top: topPad, bottom: currentLip),
+                child: widget.builder(
+                  context,
+                  isDown,
+                  enabled && _hovered,
+                  enabled && _focused,
+                  currentLip,
+                ),
               ),
             ),
           ),
@@ -339,24 +339,24 @@ class SolvilleButton extends StatelessWidget {
               width: isFocused ? 2.0 : (compact ? 1.4 : 1.6),
             ),
             boxShadow: <BoxShadow>[
-              if (isFocused)
-                const BoxShadow(
-                  color: SolvilleTheme.focusGlow,
-                  blurRadius: 4,
-                  spreadRadius: 2.5,
-                ),
               BoxShadow(
                 color: palette.lip,
                 offset: Offset(0, currentLip),
                 blurRadius: 0,
               ),
-              if (enabled)
+              if (isFocused)
+                const BoxShadow(
+                  color: SolvilleTheme.focusGlow,
+                  blurRadius: 4,
+                  spreadRadius: 1.5,
+                )
+              else if (enabled)
                 BoxShadow(
                   color: (isHovered && !isDown)
                       ? palette.glow
                       : const Color(0x28261412),
-                  offset: Offset(0, currentLip + 2),
-                  blurRadius: (isHovered && !isDown) ? 8 : 4,
+                  offset: Offset(0, currentLip + 1.5),
+                  blurRadius: (isHovered && !isDown) ? 4 : 3,
                 ),
             ],
           ),
@@ -444,24 +444,24 @@ class SolvilleIconButton extends StatelessWidget {
               width: isFocused ? 2.0 : 1.4,
             ),
             boxShadow: <BoxShadow>[
-              if (isFocused)
-                const BoxShadow(
-                  color: SolvilleTheme.focusGlow,
-                  blurRadius: 4,
-                  spreadRadius: 2.2,
-                ),
               BoxShadow(
                 color: palette.lip,
                 offset: Offset(0, currentLip),
                 blurRadius: 0,
               ),
-              if (enabled)
+              if (isFocused)
+                const BoxShadow(
+                  color: SolvilleTheme.focusGlow,
+                  blurRadius: 4,
+                  spreadRadius: 1.5,
+                )
+              else if (enabled)
                 BoxShadow(
                   color: (isHovered && !isDown)
                       ? palette.glow
                       : const Color(0x22261412),
                   offset: Offset(0, currentLip + 1.5),
-                  blurRadius: (isHovered && !isDown) ? 6 : 3,
+                  blurRadius: (isHovered && !isDown) ? 4 : 2.5,
                 ),
             ],
           ),
@@ -554,28 +554,28 @@ class SolvilleChip extends StatelessWidget {
               width: (selected || isFocused) ? 1.8 : 1.3,
             ),
             boxShadow: <BoxShadow>[
-              if (isFocused)
-                const BoxShadow(
-                  color: SolvilleTheme.focusGlow,
-                  blurRadius: 4,
-                  spreadRadius: 2.0,
-                ),
               BoxShadow(
                 color: selected ? const Color(0xFFB35600) : lipColor,
                 offset: Offset(0, currentLip),
                 blurRadius: 0,
               ),
-              if (selected)
+              if (isFocused)
+                const BoxShadow(
+                  color: SolvilleTheme.focusGlow,
+                  blurRadius: 4,
+                  spreadRadius: 1.5,
+                )
+              else if (selected)
                 const BoxShadow(
                   color: Color(0x4DFFCA28),
                   offset: Offset(0, 2),
-                  blurRadius: 6,
+                  blurRadius: 3.5,
                 )
               else if (isHovered && !isDown)
                 BoxShadow(
                   color: basePalette.glow,
                   offset: const Offset(0, 2),
-                  blurRadius: 5,
+                  blurRadius: 3,
                 ),
             ],
           ),
@@ -653,10 +653,7 @@ class SolvilleBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (leading != null) ...<Widget>[
-            leading!,
-            const SizedBox(width: 4),
-          ],
+          if (leading != null) ...<Widget>[leading!, const SizedBox(width: 4)],
           Flexible(
             child: Text(
               label,
@@ -698,7 +695,9 @@ class _SolvilleSegmentedTabsState extends State<SolvilleSegmentedTabs> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _attachController(widget.controller ?? DefaultTabController.maybeOf(context));
+    _attachController(
+      widget.controller ?? DefaultTabController.maybeOf(context),
+    );
   }
 
   @override
@@ -847,9 +846,7 @@ class _SegmentedTabItemState extends State<_SegmentedTabItem> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            curve: Curves.easeOutCubic,
+          child: Container(
             padding: EdgeInsets.symmetric(
               horizontal: compact ? 12 : 10,
               vertical: selected ? 7 : 8,
@@ -875,22 +872,23 @@ class _SegmentedTabItemState extends State<_SegmentedTabItem> {
                       width: _focused ? 1.9 : 1.5,
                     ),
                     boxShadow: <BoxShadow>[
-                      if (_focused)
-                        const BoxShadow(
-                          color: SolvilleTheme.focusGlow,
-                          blurRadius: 4,
-                          spreadRadius: 1.5,
-                        ),
                       const BoxShadow(
                         color: Color(0xFFC48814),
                         offset: Offset(0, 2.2),
                         blurRadius: 0,
                       ),
-                      const BoxShadow(
-                        color: Color(0x283E2723),
-                        offset: Offset(0, 3.5),
-                        blurRadius: 4,
-                      ),
+                      if (_focused)
+                        const BoxShadow(
+                          color: SolvilleTheme.focusGlow,
+                          blurRadius: 4,
+                          spreadRadius: 1.5,
+                        )
+                      else
+                        const BoxShadow(
+                          color: Color(0x283E2723),
+                          offset: Offset(0, 3),
+                          blurRadius: 3,
+                        ),
                     ],
                   )
                 : BoxDecoration(
@@ -990,8 +988,8 @@ class SolvilleMenuCard extends StatelessWidget {
             color: highlighted
                 ? const Color(0x36FFB300)
                 : const Color(0x18261412),
-            offset: const Offset(0, 5),
-            blurRadius: highlighted ? 10 : 6,
+            offset: const Offset(0, 4),
+            blurRadius: highlighted ? 4 : 3,
           ),
         ],
       ),
@@ -1039,16 +1037,13 @@ class SolvilleIconMedallion extends StatelessWidget {
           width: highlighted ? 1.7 : 1.3,
         ),
         boxShadow: <BoxShadow>[
-          const BoxShadow(
-            color: Color(0x203E2723),
-            offset: Offset(0, 1.5),
-            blurRadius: 3,
+          BoxShadow(
+            color: highlighted
+                ? const Color(0x40FFCA28)
+                : const Color(0x203E2723),
+            offset: highlighted ? Offset.zero : const Offset(0, 1.5),
+            blurRadius: highlighted ? 4 : 2.5,
           ),
-          if (highlighted)
-            const BoxShadow(
-              color: Color(0x40FFCA28),
-              blurRadius: 6,
-            ),
         ],
       ),
       child: child,

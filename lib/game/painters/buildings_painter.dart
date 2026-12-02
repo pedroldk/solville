@@ -119,18 +119,8 @@ class BuildingsPainter {
   Shader? _barnLeftShader;
   Shader? _barnRightShader;
   Shader? _copperKettleShader;
-  Shader? _wellStoneShader;
-  Shader? _stallLeftShader;
-  Shader? _stallRightShader;
-  Shader? _stallTopShader;
-  Shader? _awningRedShader;
-  Shader? _awningCreamShader;
   Shader? _windowDuskGlowShader;
   Shader? _lanternDuskGlowShader;
-  Shader? _lanternDayGlowShader;
-  Shader? _fountainWaterShader;
-  Shader? _chestWoodShader;
-  Shader? _chestGlowShader;
 
   void _ensureShaders() {
     _plasterLeftShader ??= Gradient.linear(
@@ -176,100 +166,18 @@ class BuildingsPainter {
       const <double>[0.0, 0.52, 1.0],
     );
 
-    _wellStoneShader ??= Gradient.linear(
-      const Offset(-21, 0),
-      const Offset(21, 0),
-      const <Color>[Color(0xFFB8C6CD), Color(0xFF90A4AE), Color(0xFF647984)],
-      const <double>[0.0, 0.45, 1.0],
-    );
-
-    _stallLeftShader ??= Gradient.linear(
-      const Offset(-28, -20),
-      const Offset(0, 11),
-      const <Color>[Color(0xFFC2824D), Color(0xFFA66B3B)],
-    );
-
-    _stallRightShader ??= Gradient.linear(
-      const Offset(0, -20),
-      const Offset(28, 11),
-      const <Color>[Color(0xFF966037), Color(0xFF754724)],
-    );
-
-    _stallTopShader ??= Gradient.linear(
-      const Offset(-31, -34),
-      const Offset(31, -4),
-      const <Color>[Color(0xFFE3AA6E), Color(0xFFC98B52)],
-    );
-
-    _awningRedShader ??= Gradient.linear(
-      const Offset(0, -55),
-      const Offset(0, -37),
-      const <Color>[Color(0xFFEF5350), Color(0xFFD32F2F), Color(0xFFB71C1C)],
-      const <double>[0.0, 0.6, 1.0],
-    );
-
-    _awningCreamShader ??= Gradient.linear(
-      const Offset(0, -55),
-      const Offset(0, -37),
-      const <Color>[Color(0xFFFFFFFF), Color(0xFFFFF8E1), Color(0xFFEDE0C8)],
-      const <double>[0.0, 0.55, 1.0],
-    );
-
     _windowDuskGlowShader ??= Gradient.radial(
       const Offset(-15, -20),
       19.0,
-      const <Color>[
-        Color(0x88FFE082),
-        Color(0x3CFFCA28),
-        Color(0x00FFCA28),
-      ],
+      const <Color>[Color(0x88FFE082), Color(0x3CFFCA28), Color(0x00FFCA28)],
       const <double>[0.0, 0.52, 1.0],
     );
 
     _lanternDuskGlowShader ??= Gradient.radial(
       const Offset(7, -22),
       28.0,
-      const <Color>[
-        Color(0x99FFF176),
-        Color(0x48FFD54F),
-        Color(0x00FFB300),
-      ],
+      const <Color>[Color(0x99FFF176), Color(0x48FFD54F), Color(0x00FFB300)],
       const <double>[0.0, 0.48, 1.0],
-    );
-
-    _lanternDayGlowShader ??= Gradient.radial(
-      const Offset(7, -22),
-      15.0,
-      const <Color>[
-        Color(0x38FFF59D),
-        Color(0x14FFD54F),
-        Color(0x00FFD54F),
-      ],
-      const <double>[0.0, 0.55, 1.0],
-    );
-
-    _fountainWaterShader ??= Gradient.radial(
-      const Offset(-4, -7),
-      20.0,
-      const <Color>[Color(0xFF4FC3F7), Color(0xFF0288D1)],
-    );
-
-    _chestWoodShader ??= Gradient.linear(
-      const Offset(-14, -18),
-      const Offset(14, 2),
-      const <Color>[Color(0xFF8D6E63), Color(0xFF6D4C41), Color(0xFF4E342E)],
-      const <double>[0.0, 0.55, 1.0],
-    );
-
-    _chestGlowShader ??= Gradient.radial(
-      const Offset(0, -11),
-      24.0,
-      const <Color>[
-        Color(0x66FFE082),
-        Color(0x28FFD54F),
-        Color(0x00FFD54F),
-      ],
-      const <double>[0.0, 0.5, 1.0],
     );
   }
 
@@ -285,7 +193,11 @@ class BuildingsPainter {
       // Soft directional shadow
       _fillPaint.color = const Color(0x2E1B0E0C);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx + 17, cy - 10), width: 22, height: 10),
+        Rect.fromCenter(
+          center: Offset(cx + 17, cy - 10),
+          width: 22,
+          height: 10,
+        ),
         _fillPaint,
       );
 
@@ -293,13 +205,22 @@ class BuildingsPainter {
       _strokePaint
         ..color = const Color(0xFF5D4037)
         ..strokeWidth = 3.8;
-      canvas.drawLine(Offset(cx + 14, cy - 10), Offset(cx + 14, cy - 17), _strokePaint);
+      canvas.drawLine(
+        Offset(cx + 14, cy - 10),
+        Offset(cx + 14, cy - 17),
+        _strokePaint,
+      );
 
       // Layered cypress foliage cone (shadow base -> mid emerald -> sunlit tip)
       _pathA
         ..reset()
         ..moveTo(cx + 6, cy - 14)
-        ..quadraticBezierTo(cx + 5 + sway * 0.4, cy - 28, cx + 14 + sway, cy - 45)
+        ..quadraticBezierTo(
+          cx + 5 + sway * 0.4,
+          cy - 28,
+          cx + 14 + sway,
+          cy - 45,
+        )
         ..quadraticBezierTo(cx + 23 + sway * 0.4, cy - 28, cx + 22, cy - 14)
         ..close();
       _fillPaint.color = const Color(0xFF225C25);
@@ -307,16 +228,28 @@ class BuildingsPainter {
 
       _fillPaint.color = const Color(0xFF2E7D32);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx + 13 + sway * 0.4, cy - 22), width: 14, height: 15),
+        Rect.fromCenter(
+          center: Offset(cx + 13 + sway * 0.4, cy - 22),
+          width: 14,
+          height: 15,
+        ),
         _fillPaint,
       );
       _fillPaint.color = const Color(0xFF388E3C);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx + 13.5 + sway * 0.7, cy - 32), width: 10.5, height: 14),
+        Rect.fromCenter(
+          center: Offset(cx + 13.5 + sway * 0.7, cy - 32),
+          width: 10.5,
+          height: 14,
+        ),
         _fillPaint,
       );
       _fillPaint.color = const Color(0xFF558B2F);
-      canvas.drawCircle(Offset(cx + 13.5 + sway * 0.9, cy - 40), 4.0, _fillPaint);
+      canvas.drawCircle(
+        Offset(cx + 13.5 + sway * 0.9, cy - 40),
+        4.0,
+        _fillPaint,
+      );
     } else if (pos.x == 3 || pos.x == 7) {
       // Charming terracotta planter pot with lane wildflowers
       _fillPaint.color = const Color(0x28000000);
@@ -327,14 +260,20 @@ class BuildingsPainter {
       _fillPaint.color = const Color(0xFFD84315);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(cx - 12, cy - 12), width: 10, height: 8),
+          Rect.fromCenter(
+            center: Offset(cx - 12, cy - 12),
+            width: 10,
+            height: 8,
+          ),
           const Radius.circular(2.5),
         ),
         _fillPaint,
       );
       _fillPaint.color = const Color(0xFF43A047);
       canvas.drawCircle(Offset(cx - 12, cy - 17), 5.2, _fillPaint);
-      _fillPaint.color = pos.x == 3 ? const Color(0xFFFF8A80) : const Color(0xFFFFEE58);
+      _fillPaint.color = pos.x == 3
+          ? const Color(0xFFFF8A80)
+          : const Color(0xFFFFEE58);
       canvas.drawCircle(Offset(cx - 14, cy - 18), 2.0, _fillPaint);
       _fillPaint.color = const Color(0xFFEC407A);
       canvas.drawCircle(Offset(cx - 10, cy - 17), 1.9, _fillPaint);
@@ -463,12 +402,20 @@ class BuildingsPainter {
       ..color = const Color(0xAA795548)
       ..strokeWidth = 2.0;
     canvas.drawLine(const Offset(-30, -28), const Offset(0, -13), _strokePaint);
-    canvas.drawLine(const Offset(-30, -6), const Offset(-30, -42), _strokePaint);
+    canvas.drawLine(
+      const Offset(-30, -6),
+      const Offset(-30, -42),
+      _strokePaint,
+    );
     canvas.drawLine(const Offset(30, -6), const Offset(30, -42), _strokePaint);
     _strokePaint
       ..color = const Color(0x48FFE0B2)
       ..strokeWidth = 0.9;
-    canvas.drawLine(const Offset(-29.2, -29.0), const Offset(-0.5, -14.2), _strokePaint);
+    canvas.drawLine(
+      const Offset(-29.2, -29.0),
+      const Offset(-0.5, -14.2),
+      _strokePaint,
+    );
 
     // Climbing emerald ivy & tiny pink bougainvillea blooms on left wall corner
     _fillPaint.color = const Color(0xFF43A047);
@@ -481,10 +428,16 @@ class BuildingsPainter {
 
     // Stone porch doorstep + warm evening light spill
     _fillPaint.color = const Color(0xFFB5ABA1);
-    canvas.drawOval(Rect.fromCenter(center: const Offset(15, 5), width: 16, height: 7), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(15, 5), width: 16, height: 7),
+      _fillPaint,
+    );
     if (isEvening) {
       _fillPaint.color = const Color(0x3DFFE082);
-      canvas.drawOval(Rect.fromCenter(center: const Offset(16, 4.5), width: 14, height: 6), _fillPaint);
+      canvas.drawOval(
+        Rect.fromCenter(center: const Offset(16, 4.5), width: 14, height: 6),
+        _fillPaint,
+      );
     }
 
     // Arched plank front door + brass knob
@@ -495,7 +448,11 @@ class BuildingsPainter {
       ..strokeWidth = 1.2;
     canvas.drawRRect(_farmDoorRRect, _strokePaint);
     canvas.drawLine(const Offset(13, -15), const Offset(13, 2), _strokePaint);
-    canvas.drawLine(const Offset(16.5, -15), const Offset(16.5, 2), _strokePaint);
+    canvas.drawLine(
+      const Offset(16.5, -15),
+      const Offset(16.5, 2),
+      _strokePaint,
+    );
     _fillPaint.color = const Color(0xFFFFCA28);
     canvas.drawCircle(const Offset(18.5, -6), 1.3, _fillPaint);
 
@@ -528,7 +485,9 @@ class BuildingsPainter {
     _fillPaint.color = const Color(0xFF558B2F);
     canvas.drawRRect(_shutterLeftRRect, _fillPaint);
     canvas.drawRRect(_shutterRightRRect, _fillPaint);
-    _fillPaint.color = isEvening ? const Color(0xFFFFE57F) : const Color(0xFF81D4FA);
+    _fillPaint.color = isEvening
+        ? const Color(0xFFFFE57F)
+        : const Color(0xFF81D4FA);
     canvas.drawRRect(_farmWinRRect, _fillPaint);
     if (isEvening) {
       _fillPaint.color = const Color(0xAAFFF9C4);
@@ -538,14 +497,26 @@ class BuildingsPainter {
       _strokePaint
         ..color = const Color(0x88FFFFFF)
         ..strokeWidth = 1.2;
-      canvas.drawLine(const Offset(-18.2, -23.4), const Offset(-15.5, -20.8), _strokePaint);
+      canvas.drawLine(
+        const Offset(-18.2, -23.4),
+        const Offset(-15.5, -20.8),
+        _strokePaint,
+      );
     }
     _strokePaint
       ..color = const Color(0xFF5D4037)
       ..strokeWidth = 1.2;
     canvas.drawRRect(_farmWinRRect, _strokePaint);
-    canvas.drawLine(const Offset(-15, -25), const Offset(-15, -15), _strokePaint);
-    canvas.drawLine(const Offset(-19.5, -20), const Offset(-10.5, -20), _strokePaint);
+    canvas.drawLine(
+      const Offset(-15, -25),
+      const Offset(-15, -15),
+      _strokePaint,
+    );
+    canvas.drawLine(
+      const Offset(-19.5, -20),
+      const Offset(-10.5, -20),
+      _strokePaint,
+    );
 
     // Window flowerbox with blossoms
     _fillPaint.color = const Color(0xFF8D6E63);
@@ -565,13 +536,18 @@ class BuildingsPainter {
     canvas.drawRect(const Rect.fromLTWH(-22.5, -67.5, 13, 3.2), _fillPaint);
     _fillPaint.color = const Color(0xFFD84315);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(-18.5, -70.5, 5, 3.2), const Radius.circular(1.0)),
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-18.5, -70.5, 5, 3.2),
+        const Radius.circular(1.0),
+      ),
       _fillPaint,
     );
     for (var s = 0; s < 4; s++) {
       final puffPhase = (animTime * 0.36 + s * 0.25) % 1.0;
       final fade = math.sin(puffPhase * math.pi);
-      final curlX = math.sin(animTime * 2.1 + puffPhase * 5.2 + s) * (1.8 + puffPhase * 3.5);
+      final curlX =
+          math.sin(animTime * 2.1 + puffPhase * 5.2 + s) *
+          (1.8 + puffPhase * 3.5);
       _fillPaint.color = Color.fromRGBO(255, 250, 240, fade * 0.56);
       canvas.drawCircle(
         Offset(-16 + puffPhase * 8.5 + curlX, -72 - puffPhase * 24.0),
@@ -607,9 +583,9 @@ class BuildingsPainter {
     canvas.drawPath(_pathB, _fillPaint);
     _fillPaint.shader = null;
 
-    // 4 staggered courses of scalloped terracotta barrel tiles across both roof slopes
-    for (var row = 1; row <= 3; row++) {
-      final t = row / 4.0;
+    // Staggered courses of scalloped terracotta barrel tiles across both roof slopes
+    for (var row = 1; row <= 2; row++) {
+      final t = row / 3.0;
       final lx = -36 * (1 - t);
       final ly = -39 - 19 * t;
       final rx = 36 * (1 - t);
@@ -623,23 +599,39 @@ class BuildingsPainter {
       _strokePaint
         ..color = const Color(0x44FFF3E0)
         ..strokeWidth = 1.0;
-      canvas.drawLine(Offset(lx + 1, ly - 1.2), Offset(0, midY - 1.2), _strokePaint);
+      canvas.drawLine(
+        Offset(lx + 1, ly - 1.2),
+        Offset(0, midY - 1.2),
+        _strokePaint,
+      );
     }
     // Vertical barrel tile channels on both slopes
     _strokePaint
       ..color = const Color(0x303E2723)
       ..strokeWidth = 1.0;
-    for (var col = 1; col <= 4; col++) {
-      final u = col / 5.0;
-      canvas.drawLine(const Offset(0, -58), Offset(-36 * (1 - u), -39 + 18 * u), _strokePaint);
-      canvas.drawLine(const Offset(0, -58), Offset(36 * (1 - u), -39 + 18 * u), _strokePaint);
+    for (var col = 1; col <= 3; col++) {
+      final u = col / 4.0;
+      canvas.drawLine(
+        const Offset(0, -58),
+        Offset(-36 * (1 - u), -39 + 18 * u),
+        _strokePaint,
+      );
+      canvas.drawLine(
+        const Offset(0, -58),
+        Offset(36 * (1 - u), -39 + 18 * u),
+        _strokePaint,
+      );
     }
 
     // Sunlit ridge bevel highlight + dark outline
     _strokePaint
       ..color = const Color(0x55FFE0B2)
       ..strokeWidth = 1.5;
-    canvas.drawLine(const Offset(-35, -39.5), const Offset(0, -58), _strokePaint);
+    canvas.drawLine(
+      const Offset(-35, -39.5),
+      const Offset(0, -58),
+      _strokePaint,
+    );
     _strokePaint
       ..color = const Color(0x553E2723)
       ..strokeWidth = 1.4;
@@ -650,7 +642,11 @@ class BuildingsPainter {
     _strokePaint
       ..color = const Color(0xFFE65100)
       ..strokeWidth = 3.4;
-    canvas.drawLine(const Offset(-2.5, -57), const Offset(2.5, -57), _strokePaint);
+    canvas.drawLine(
+      const Offset(-2.5, -57),
+      const Offset(2.5, -57),
+      _strokePaint,
+    );
 
     canvas.restore();
   }
@@ -726,20 +722,29 @@ class BuildingsPainter {
     _strokePaint
       ..color = const Color(0x2E3E2723)
       ..strokeWidth = 1.0;
-    for (final dx in const <double>[-21.0, -14.0, -7.0]) {
+    for (final dx in const <double>[-18.0, -9.0]) {
       final t = (dx + 28.0) / 28.0;
-      canvas.drawLine(Offset(dx, -4 + 14 * t), Offset(dx, -42 + 14 * t), _strokePaint);
+      canvas.drawLine(
+        Offset(dx, -4 + 14 * t),
+        Offset(dx, -42 + 14 * t),
+        _strokePaint,
+      );
     }
-    for (final dx in const <double>[7.0, 21.0]) {
-      final t = dx / 28.0;
-      canvas.drawLine(Offset(dx, 10 - 14 * t), Offset(dx, -28 - 14 * t), _strokePaint);
-    }
+    canvas.drawLine(
+      const Offset(14.0, 3.0),
+      const Offset(14.0, -35.0),
+      _strokePaint,
+    );
 
     // Crisp cream corner trim posts
     _strokePaint
       ..color = const Color(0xFFFFF8E1)
       ..strokeWidth = 2.2;
-    canvas.drawLine(const Offset(-28, -4), const Offset(-28, -41), _strokePaint);
+    canvas.drawLine(
+      const Offset(-28, -4),
+      const Offset(-28, -41),
+      _strokePaint,
+    );
     canvas.drawLine(const Offset(0, 10), const Offset(0, -28), _strokePaint);
     canvas.drawLine(const Offset(28, -4), const Offset(28, -41), _strokePaint);
 
@@ -751,8 +756,16 @@ class BuildingsPainter {
       ..strokeWidth = 2.0;
     canvas.drawRect(const Rect.fromLTWH(5.5, -20, 17, 22), _strokePaint);
     canvas.drawLine(const Offset(14, -20), const Offset(14, 2), _strokePaint);
-    canvas.drawLine(const Offset(5.5, -20), const Offset(22.5, 2), _strokePaint);
-    canvas.drawLine(const Offset(22.5, -20), const Offset(5.5, 2), _strokePaint);
+    canvas.drawLine(
+      const Offset(5.5, -20),
+      const Offset(22.5, 2),
+      _strokePaint,
+    );
+    canvas.drawLine(
+      const Offset(22.5, -20),
+      const Offset(5.5, 2),
+      _strokePaint,
+    );
     _fillPaint.color = const Color(0xFF3E2723);
     canvas.drawRect(const Rect.fromLTWH(5.5, -17, 3.2, 1.8), _fillPaint);
     canvas.drawRect(const Rect.fromLTWH(19.3, -17, 3.2, 1.8), _fillPaint);
@@ -828,7 +841,11 @@ class BuildingsPainter {
       ..color = const Color(0xFFFFCA28)
       ..strokeWidth = 1.3;
     canvas.drawLine(const Offset(0, -68), const Offset(0, -73), _strokePaint);
-    canvas.drawLine(const Offset(-3.5, -72), const Offset(3.5, -72), _strokePaint);
+    canvas.drawLine(
+      const Offset(-3.5, -72),
+      const Offset(3.5, -72),
+      _strokePaint,
+    );
 
     canvas.restore();
 
@@ -860,7 +877,6 @@ class BuildingsPainter {
     List<ProductId> stallCrates,
     double animTime,
   ) {
-    _ensureShaders();
     // Two-tier AO contact shadow
     _fillPaint
       ..shader = null
@@ -878,7 +894,7 @@ class BuildingsPainter {
     canvas.save();
     canvas.translate(cx, cy);
 
-    // True 2.5D isometric oak timber counter base with cached wood shaders
+    // True 2.5D isometric oak timber counter base with crisp two-tone shading
     _pathA
       ..reset()
       ..moveTo(-28, -3)
@@ -886,7 +902,7 @@ class BuildingsPainter {
       ..lineTo(0, -6)
       ..lineTo(-28, -20)
       ..close();
-    _fillPaint.shader = _stallLeftShader;
+    _fillPaint.color = const Color(0xFFB47644);
     canvas.drawPath(_pathA, _fillPaint);
 
     _pathB
@@ -896,10 +912,10 @@ class BuildingsPainter {
       ..lineTo(28, -20)
       ..lineTo(0, -6)
       ..close();
-    _fillPaint.shader = _stallRightShader;
+    _fillPaint.color = const Color(0xFF86542E);
     canvas.drawPath(_pathB, _fillPaint);
 
-    // Top overhanging timber counter deck with warm oak gradient & bevel
+    // Top overhanging timber counter deck with warm oak tone & bevel
     _pathA
       ..reset()
       ..moveTo(0, -34)
@@ -907,9 +923,8 @@ class BuildingsPainter {
       ..lineTo(0, -4)
       ..lineTo(-31, -19)
       ..close();
-    _fillPaint.shader = _stallTopShader;
+    _fillPaint.color = const Color(0xFFD69B61);
     canvas.drawPath(_pathA, _fillPaint);
-    _fillPaint.shader = null;
 
     // Subtle dark display runner cloth on counter deck so crates pop with high contrast
     _pathB
@@ -926,7 +941,11 @@ class BuildingsPainter {
     _strokePaint
       ..color = const Color(0x55FFF8E1)
       ..strokeWidth = 1.1;
-    canvas.drawLine(const Offset(-30, -19), const Offset(0, -4.5), _strokePaint);
+    canvas.drawLine(
+      const Offset(-30, -19),
+      const Offset(0, -4.5),
+      _strokePaint,
+    );
     canvas.drawLine(const Offset(0, -4.5), const Offset(30, -19), _strokePaint);
     _strokePaint
       ..color = const Color(0xFF5D4037)
@@ -935,20 +954,18 @@ class BuildingsPainter {
     canvas.drawLine(const Offset(-28, -3), const Offset(0, 11), _strokePaint);
     canvas.drawLine(const Offset(0, 11), const Offset(28, -3), _strokePaint);
     canvas.drawLine(const Offset(0, -4), const Offset(0, 11), _strokePaint);
-    for (final t in const <double>[0.33, 0.66]) {
-      final lx = -28 * (1 - t);
-      final ly = -3 + 14 * t;
-      canvas.drawLine(Offset(lx, ly), Offset(lx, ly - 15), _strokePaint);
-      final rx = 28 * t;
-      final ry = 11 - 14 * t;
-      canvas.drawLine(Offset(rx, ry), Offset(rx, ry - 15), _strokePaint);
-    }
+    canvas.drawLine(const Offset(-14, 4), const Offset(-14, -11), _strokePaint);
+    canvas.drawLine(const Offset(14, 4), const Offset(14, -11), _strokePaint);
 
     // Back canopy posts supporting the awning
     _strokePaint
       ..color = const Color(0xFF6D4C41)
       ..strokeWidth = 3.4;
-    canvas.drawLine(const Offset(-26, -18), const Offset(-26, -47), _strokePaint);
+    canvas.drawLine(
+      const Offset(-26, -18),
+      const Offset(-26, -47),
+      _strokePaint,
+    );
     canvas.drawLine(const Offset(26, -18), const Offset(26, -47), _strokePaint);
     canvas.drawLine(const Offset(0, -32), const Offset(0, -54), _strokePaint);
 
@@ -1007,20 +1024,24 @@ class BuildingsPainter {
     for (var i = 0; i < stripeCount; i++) {
       final sx = -totalW * 0.5 + i * stripeW;
       final isRed = i.isEven;
-      _fillPaint.shader = isRed ? _awningRedShader : _awningCreamShader;
+      _fillPaint.color = isRed
+          ? const Color(0xFFD32F2F)
+          : const Color(0xFFFFF8E1);
       canvas.drawRRect(
         RRect.fromRectAndCorners(
           Rect.fromLTWH(sx, -55, stripeW + 0.5, 16 + flutter * 0.3),
           topLeft: i == 0 ? const Radius.circular(4) : Radius.zero,
-          topRight: i == stripeCount - 1 ? const Radius.circular(4) : Radius.zero,
+          topRight: i == stripeCount - 1
+              ? const Radius.circular(4)
+              : Radius.zero,
           bottomLeft: const Radius.circular(6),
           bottomRight: const Radius.circular(6),
         ),
         _fillPaint,
       );
-      _fillPaint
-        ..shader = null
-        ..color = isRed ? const Color(0xFFB71C1C) : const Color(0xFFE6D6B8);
+      _fillPaint.color = isRed
+          ? const Color(0xFFB71C1C)
+          : const Color(0xFFE6D6B8);
       canvas.drawCircle(
         Offset(sx + stripeW * 0.5, -39 + flutter * 0.35),
         stripeW * 0.48,
@@ -1032,11 +1053,19 @@ class BuildingsPainter {
     _strokePaint
       ..color = const Color(0x66FFFFFF)
       ..strokeWidth = 2.0;
-    canvas.drawLine(const Offset(-29, -52.5), const Offset(29, -52.5), _strokePaint);
+    canvas.drawLine(
+      const Offset(-29, -52.5),
+      const Offset(29, -52.5),
+      _strokePaint,
+    );
     _strokePaint
       ..color = const Color(0xFF5D4037)
       ..strokeWidth = 1.4;
-    canvas.drawLine(const Offset(-32, -55), const Offset(32, -55), _strokePaint);
+    canvas.drawLine(
+      const Offset(-32, -55),
+      const Offset(32, -55),
+      _strokePaint,
+    );
 
     // Carved wooden signboard fascia crest with golden Solville Sun medallion
     _fillPaint.color = const Color(0xFF8D6E63);
@@ -1049,7 +1078,10 @@ class BuildingsPainter {
 
     // Woven wicker produce basket tucked beside the counter corner
     _fillPaint.color = const Color(0xFFC68A56);
-    canvas.drawOval(Rect.fromCenter(center: const Offset(-28, 3), width: 10, height: 7), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(-28, 3), width: 10, height: 7),
+      _fillPaint,
+    );
     _fillPaint.color = const Color(0xFFE53935);
     canvas.drawCircle(const Offset(-29.5, 0.5), 1.8, _fillPaint);
     _fillPaint.color = const Color(0xFF43A047);
@@ -1059,7 +1091,6 @@ class BuildingsPainter {
   }
 
   void drawStoneWell(Canvas canvas, double cx, double cy, double animTime) {
-    _ensureShaders();
     // Two-tier grounded AO shadow
     _fillPaint
       ..shader = null
@@ -1077,10 +1108,18 @@ class BuildingsPainter {
     canvas.save();
     canvas.translate(cx, cy);
 
-    // Curved stone masonry cylinder
-    _fillPaint.shader = _wellStoneShader;
+    // Curved stone masonry cylinder (two-tone stone)
+    _fillPaint.color = const Color(0xFF90A4AE);
     canvas.drawRRect(_wellBodyRRect, _fillPaint);
-    _fillPaint.shader = null;
+    _fillPaint.color = const Color(0x38ECEFF1);
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        const Rect.fromLTWH(-20, -14, 16, 20),
+        topLeft: const Radius.circular(9),
+        bottomLeft: const Radius.circular(9),
+      ),
+      _fillPaint,
+    );
 
     // Mortar & stone block lines
     _strokePaint
@@ -1094,12 +1133,21 @@ class BuildingsPainter {
 
     // Mossy tufts at base of well
     _fillPaint.color = const Color(0xFF558B2F);
-    canvas.drawOval(Rect.fromCenter(center: const Offset(-14, 5), width: 8, height: 4), _fillPaint);
-    canvas.drawOval(Rect.fromCenter(center: const Offset(13, 4), width: 7, height: 3.5), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(-14, 5), width: 8, height: 4),
+      _fillPaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(13, 4), width: 7, height: 3.5),
+      _fillPaint,
+    );
 
     // Top stone rim with sunlit rim bevel
     _fillPaint.color = const Color(0xFFCFD8DC);
-    canvas.drawOval(Rect.fromCenter(center: const Offset(0, -13), width: 44, height: 19), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(0, -13), width: 44, height: 19),
+      _fillPaint,
+    );
     _strokePaint
       ..color = const Color(0x77FFFFFF)
       ..strokeWidth = 1.2;
@@ -1113,7 +1161,10 @@ class BuildingsPainter {
     _strokePaint
       ..color = const Color(0x66455A64)
       ..strokeWidth = 1.1;
-    canvas.drawOval(Rect.fromCenter(center: const Offset(0, -13), width: 44, height: 19), _strokePaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(0, -13), width: 44, height: 19),
+      _strokePaint,
+    );
 
     // Shimmering turquoise water, caustic ripple & starlight glints
     final shimmer = (math.sin(animTime * 3.2) + 1.0) * 0.5;
@@ -1122,7 +1173,10 @@ class BuildingsPainter {
       const Color(0xFF4FC3F7),
       shimmer,
     )!;
-    canvas.drawOval(Rect.fromCenter(center: const Offset(0, -13), width: 31, height: 12.5), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(0, -13), width: 31, height: 12.5),
+      _fillPaint,
+    );
 
     final ripplePhase = (animTime * 0.85) % 1.0;
     _strokePaint
@@ -1158,12 +1212,20 @@ class BuildingsPainter {
     _strokePaint
       ..color = const Color(0xFF6D4C41)
       ..strokeWidth = 3.5;
-    canvas.drawLine(const Offset(-16, -14), const Offset(-16, -40), _strokePaint);
+    canvas.drawLine(
+      const Offset(-16, -14),
+      const Offset(-16, -40),
+      _strokePaint,
+    );
     canvas.drawLine(const Offset(16, -14), const Offset(16, -40), _strokePaint);
     _strokePaint
       ..color = const Color(0xFF8D6E63)
       ..strokeWidth = 2.6;
-    canvas.drawLine(const Offset(-16, -28), const Offset(16, -28), _strokePaint);
+    canvas.drawLine(
+      const Offset(-16, -28),
+      const Offset(16, -28),
+      _strokePaint,
+    );
     // Coiled rope drum & crank handle
     _strokePaint
       ..color = const Color(0xFFEFEBE9)
@@ -1175,8 +1237,16 @@ class BuildingsPainter {
     _strokePaint
       ..color = const Color(0xFF4E342E)
       ..strokeWidth = 1.8;
-    canvas.drawLine(const Offset(16, -28), const Offset(20.5, -28), _strokePaint);
-    canvas.drawLine(const Offset(20.5, -28), Offset(20.5, -23.5 + crankDrop), _strokePaint);
+    canvas.drawLine(
+      const Offset(16, -28),
+      const Offset(20.5, -28),
+      _strokePaint,
+    );
+    canvas.drawLine(
+      const Offset(20.5, -28),
+      Offset(20.5, -23.5 + crankDrop),
+      _strokePaint,
+    );
     _strokePaint
       ..color = const Color(0xFFA16B3B)
       ..strokeWidth = 2.4;
@@ -1217,8 +1287,16 @@ class BuildingsPainter {
     _strokePaint
       ..color = const Color(0x664E342E)
       ..strokeWidth = 1.0;
-    canvas.drawLine(const Offset(-17.5, -41.2), const Offset(17.5, -41.2), _strokePaint);
-    canvas.drawLine(const Offset(-9.5, -46.8), const Offset(9.5, -46.8), _strokePaint);
+    canvas.drawLine(
+      const Offset(-17.5, -41.2),
+      const Offset(17.5, -41.2),
+      _strokePaint,
+    );
+    canvas.drawLine(
+      const Offset(-9.5, -46.8),
+      const Offset(9.5, -46.8),
+      _strokePaint,
+    );
     _strokePaint
       ..color = const Color(0xFFFF8A65)
       ..strokeWidth = 2.0;
@@ -1253,23 +1331,45 @@ class BuildingsPainter {
 
     // Terracotta edging planter ring & rich earth mound
     _fillPaint.color = const Color(0xFF6D4C41);
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + 1), width: 32, height: 15), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, cy + 1), width: 32, height: 15),
+      _fillPaint,
+    );
     _strokePaint
       ..color = const Color(0xFFD84315)
       ..strokeWidth = 2.8;
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + 1), width: 33, height: 15.5), _strokePaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, cy + 1), width: 33, height: 15.5),
+      _strokePaint,
+    );
 
     // Forked warm bark trunk
     _strokePaint
       ..color = const Color(0xFF5D4037)
       ..strokeWidth = 6.5;
-    canvas.drawLine(Offset(cx, cy + 1), Offset(cx + sway * 0.25, cy - 21), _strokePaint);
+    canvas.drawLine(
+      Offset(cx, cy + 1),
+      Offset(cx + sway * 0.25, cy - 21),
+      _strokePaint,
+    );
     _strokePaint
       ..color = const Color(0xFF8D6E63)
       ..strokeWidth = 2.8;
-    canvas.drawLine(Offset(cx - 1, cy), Offset(cx - 1 + sway * 0.2, cy - 19), _strokePaint);
-    canvas.drawLine(Offset(cx + sway * 0.2, cy - 15), Offset(cx - 7 + sway * 0.6, cy - 25), _strokePaint);
-    canvas.drawLine(Offset(cx + sway * 0.2, cy - 15), Offset(cx + 7 + sway * 0.6, cy - 24), _strokePaint);
+    canvas.drawLine(
+      Offset(cx - 1, cy),
+      Offset(cx - 1 + sway * 0.2, cy - 19),
+      _strokePaint,
+    );
+    canvas.drawLine(
+      Offset(cx + sway * 0.2, cy - 15),
+      Offset(cx - 7 + sway * 0.6, cy - 25),
+      _strokePaint,
+    );
+    canvas.drawLine(
+      Offset(cx + sway * 0.2, cy - 15),
+      Offset(cx + 7 + sway * 0.6, cy - 24),
+      _strokePaint,
+    );
 
     // 6-layer dappled swaying citrus canopy
     _fillPaint.color = const Color(0xFF226827);
@@ -1286,7 +1386,12 @@ class BuildingsPainter {
     canvas.drawCircle(Offset(cx - 4 + sway, cy - 41), 9.5, _fillPaint);
 
     // Delicate fragrant white citrus blossoms tucked into the foliage
-    for (final b in const <(double, double)>[(-11, -34), (11, -34), (-3, -43), (4, -27)]) {
+    for (final b in const <(double, double)>[
+      (-11, -34),
+      (11, -34),
+      (-3, -43),
+      (4, -27),
+    ]) {
       final bc = Offset(cx + b.$1 + sway, cy + b.$2);
       _fillPaint.color = const Color(0xFFFFFDF7);
       for (var p = 0; p < 4; p++) {
@@ -1305,22 +1410,46 @@ class BuildingsPainter {
     if (tile.producerCrates > 0 || tile.producerProgress > 0.38) {
       final rx = tile.producerCrates > 0 ? 4.2 : 2.8;
       final ry = tile.producerCrates > 0 ? 3.2 : 2.2;
-      for (final o in const <(double, double)>[(-9, -29), (8, -31), (1, -40), (-2, -23)]) {
+      for (final o in const <(double, double)>[
+        (-9, -29),
+        (8, -31),
+        (1, -40),
+        (-2, -23),
+      ]) {
         final lc = Offset(cx + o.$1 + sway, cy + o.$2);
         // Crisp citrus leaf sprig above stem
         _pathA
           ..reset()
           ..moveTo(lc.dx, lc.dy - ry)
-          ..quadraticBezierTo(lc.dx + 4.5, lc.dy - ry - 3.5, lc.dx + 5.2, lc.dy - ry - 0.3)
+          ..quadraticBezierTo(
+            lc.dx + 4.5,
+            lc.dy - ry - 3.5,
+            lc.dx + 5.2,
+            lc.dy - ry - 0.3,
+          )
           ..quadraticBezierTo(lc.dx + 2.5, lc.dy - ry + 0.5, lc.dx, lc.dy - ry);
         _fillPaint.color = const Color(0xFF2E7D32);
         canvas.drawPath(_pathA, _fillPaint);
         _fillPaint.color = const Color(0xFFFBC02D);
-        canvas.drawOval(Rect.fromCenter(center: lc.translate(0.5, 0.7), width: rx * 2, height: ry * 2), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: lc.translate(0.5, 0.7),
+            width: rx * 2,
+            height: ry * 2,
+          ),
+          _fillPaint,
+        );
         _fillPaint.color = const Color(0xFFFFEE58);
-        canvas.drawOval(Rect.fromCenter(center: lc, width: rx * 2, height: ry * 2), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(center: lc, width: rx * 2, height: ry * 2),
+          _fillPaint,
+        );
         _fillPaint.color = const Color(0xAAFFFFFF);
-        canvas.drawCircle(lc.translate(-rx * 0.35, -ry * 0.35), 1.0, _fillPaint);
+        canvas.drawCircle(
+          lc.translate(-rx * 0.35, -ry * 0.35),
+          1.0,
+          _fillPaint,
+        );
       }
     }
 
@@ -1337,7 +1466,12 @@ class BuildingsPainter {
         _fillPaint.color = const Color(0x4DFFCA28);
         canvas.drawCircle(Offset(cx, cy - 52 - bob), 8.8, _fillPaint);
         _fillPaint.color = const Color(0xF0FFEE58);
-        CanvasDrawHelpers.drawStar4(canvas, Offset(cx, cy - 52 - bob), 6.0, _fillPaint);
+        CanvasDrawHelpers.drawStar4(
+          canvas,
+          Offset(cx, cy - 52 - bob),
+          6.0,
+          _fillPaint,
+        );
       }
     }
   }
@@ -1379,12 +1513,12 @@ class BuildingsPainter {
       ..color = const Color(0x553E2723)
       ..strokeWidth = 1.0;
     canvas.drawLine(const Offset(-18, -8), const Offset(18, -8), _strokePaint);
-    canvas.drawLine(const Offset(-19, -2), const Offset(-8, -2), _strokePaint);
-    canvas.drawLine(const Offset(8, -2), const Offset(19, -2), _strokePaint);
-    canvas.drawLine(const Offset(-12, -13), const Offset(-12, -8), _strokePaint);
+    canvas.drawLine(
+      const Offset(-12, -13),
+      const Offset(-12, -8),
+      _strokePaint,
+    );
     canvas.drawLine(const Offset(12, -13), const Offset(12, -8), _strokePaint);
-    canvas.drawLine(const Offset(-13, -2), const Offset(-13, 4), _strokePaint);
-    canvas.drawLine(const Offset(13, -2), const Offset(13, 4), _strokePaint);
     _strokePaint
       ..color = const Color(0xFF4E342E)
       ..strokeWidth = 1.3;
@@ -1398,7 +1532,11 @@ class BuildingsPainter {
       final glow = (math.sin(time * 7.5) + 1.0) * 0.5;
       _fillPaint.color = Color.fromRGBO(255, 138, 101, 0.28 + glow * 0.14);
       canvas.drawOval(
-        Rect.fromCenter(center: const Offset(0, 6), width: 22 + glow * 4, height: 9),
+        Rect.fromCenter(
+          center: const Offset(0, 6),
+          width: 22 + glow * 4,
+          height: 9,
+        ),
         _fillPaint,
       );
       _fillPaint.color = const Color(0xFFFF7043);
@@ -1429,16 +1567,34 @@ class BuildingsPainter {
     _strokePaint
       ..color = const Color(0xFF4E342E)
       ..strokeWidth = 2.2;
-    canvas.drawArc(const Rect.fromLTWH(-20, -21, 7, 9), math.pi * 0.5, math.pi, false, _strokePaint);
-    canvas.drawArc(const Rect.fromLTWH(13, -21, 7, 9), -math.pi * 0.5, math.pi, false, _strokePaint);
+    canvas.drawArc(
+      const Rect.fromLTWH(-20, -21, 7, 9),
+      math.pi * 0.5,
+      math.pi,
+      false,
+      _strokePaint,
+    );
+    canvas.drawArc(
+      const Rect.fromLTWH(13, -21, 7, 9),
+      -math.pi * 0.5,
+      math.pi,
+      false,
+      _strokePaint,
+    );
 
     // Cauldron rim + simmering jam surface
     _fillPaint.color = const Color(0xFFE69148);
-    canvas.drawOval(Rect.fromCenter(center: const Offset(0, -25), width: 30, height: 11), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(0, -25), width: 30, height: 11),
+      _fillPaint,
+    );
     _fillPaint.color = tile.producerActive
         ? const Color(0xFFC2185B)
         : const Color(0xFF4E342E);
-    canvas.drawOval(Rect.fromCenter(center: const Offset(0, -25), width: 24, height: 8.5), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(0, -25), width: 24, height: 8.5),
+      _fillPaint,
+    );
 
     if (tile.producerActive) {
       for (var b = 0; b < 3; b++) {
@@ -1446,7 +1602,12 @@ class BuildingsPainter {
         final bx = -6.0 + b * 6.0;
         final by = -24.5 - bPhase * 3.5;
         final br = 1.2 + math.sin(bPhase * math.pi) * 1.3;
-        _fillPaint.color = Color.fromRGBO(252, 228, 236, (1.0 - bPhase * 0.65) * 0.85);
+        _fillPaint.color = Color.fromRGBO(
+          252,
+          228,
+          236,
+          (1.0 - bPhase * 0.65) * 0.85,
+        );
         canvas.drawCircle(Offset(bx, by), br, _fillPaint);
       }
     }
@@ -1472,7 +1633,10 @@ class BuildingsPainter {
         final phase = ((time * 0.85 + s * 0.33) % 1.0);
         _fillPaint.color = Color.fromRGBO(255, 250, 236, (1.0 - phase) * 0.72);
         canvas.drawCircle(
-          Offset(cx - 5 + s * 5.0 + math.sin(time * 3 + s) * 2.0, cy - 31 - phase * 20.0),
+          Offset(
+            cx - 5 + s * 5.0 + math.sin(time * 3 + s) * 2.0,
+            cy - 31 - phase * 20.0,
+          ),
           3.4 * (1.0 - phase * 0.3),
           _fillPaint,
         );
@@ -1516,20 +1680,34 @@ class BuildingsPainter {
         _fillPaint.color = const Color(0x4DFFCA28);
         canvas.drawCircle(Offset(cx, cy - 41 - bob), 8.2, _fillPaint);
         _fillPaint.color = const Color(0xF0FFEE58);
-        CanvasDrawHelpers.drawStar4(canvas, Offset(cx, cy - 41 - bob), 5.8, _fillPaint);
+        CanvasDrawHelpers.drawStar4(
+          canvas,
+          Offset(cx, cy - 41 - bob),
+          5.8,
+          _fillPaint,
+        );
       }
     }
   }
 
   void drawRotarySprinkler(Canvas canvas, double cx, double cy, double time) {
     _fillPaint.color = const Color(0x33261412);
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + 2), width: 24, height: 12), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, cy + 2), width: 24, height: 12),
+      _fillPaint,
+    );
 
     // Brass collar & vertical riser
     _fillPaint.color = const Color(0xFF795548);
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy), width: 16, height: 8), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, cy), width: 16, height: 8),
+      _fillPaint,
+    );
     _fillPaint.color = const Color(0xFFD49B35);
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy - 1), width: 12, height: 6), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, cy - 1), width: 12, height: 6),
+      _fillPaint,
+    );
     _strokePaint
       ..color = const Color(0xFFB0BEC5)
       ..strokeWidth = 3.8;
@@ -1542,14 +1720,24 @@ class BuildingsPainter {
     _strokePaint
       ..color = const Color(0xFF0288D1)
       ..strokeWidth = 2.8;
-    canvas.drawLine(Offset(cx - dx, cy - 14 - dy), Offset(cx + dx, cy - 14 + dy), _strokePaint);
+    canvas.drawLine(
+      Offset(cx - dx, cy - 14 - dy),
+      Offset(cx + dx, cy - 14 + dy),
+      _strokePaint,
+    );
 
     _fillPaint.color = const Color(0xAA4FC3F7);
     for (var s = 0; s < 2; s++) {
       final phase = (time * 2.2 + s * 0.5) % 1.0;
       final sign = s == 0 ? 1.0 : -1.0;
       canvas.drawCircle(
-        Offset(cx + sign * (dx + dx * phase * 0.9), cy - 14 + sign * (dy + dy * phase * 0.9) - math.sin(phase * math.pi) * 6.0),
+        Offset(
+          cx + sign * (dx + dx * phase * 0.9),
+          cy -
+              14 +
+              sign * (dy + dy * phase * 0.9) -
+              math.sin(phase * math.pi) * 6.0,
+        ),
         2.0 * (1.0 - phase * 0.5),
         _fillPaint,
       );
@@ -1558,7 +1746,10 @@ class BuildingsPainter {
 
   void drawSolarSprinkler(Canvas canvas, double cx, double cy, double time) {
     _fillPaint.color = const Color(0x38261412);
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + 3), width: 32, height: 15), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, cy + 3), width: 32, height: 15),
+      _fillPaint,
+    );
 
     // Bronze-gold tower column
     _fillPaint.color = const Color(0xFFE69A00);
@@ -1580,15 +1771,25 @@ class BuildingsPainter {
 
     // Sapphire solar collector disc
     _fillPaint.color = const Color(0xFF1565C0);
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy - 25), width: 26, height: 12), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, cy - 25), width: 26, height: 12),
+      _fillPaint,
+    );
     _strokePaint
       ..color = const Color(0xFFFFCA28)
       ..strokeWidth = 1.6;
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy - 25), width: 26, height: 12), _strokePaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, cy - 25), width: 26, height: 12),
+      _strokePaint,
+    );
     _strokePaint
       ..color = const Color(0x6681D4FA)
       ..strokeWidth = 1.0;
-    canvas.drawLine(Offset(cx - 8, cy - 25), Offset(cx + 8, cy - 25), _strokePaint);
+    canvas.drawLine(
+      Offset(cx - 8, cy - 25),
+      Offset(cx + 8, cy - 25),
+      _strokePaint,
+    );
 
     // Pulsing solar mist orb
     final pulse = (math.sin(time * 3.8) + 1) * 0.5;
@@ -1612,11 +1813,18 @@ class BuildingsPainter {
     _fillPaint
       ..shader = null
       ..color = const Color(0x30261412);
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + 2), width: 18, height: 8), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, cy + 2), width: 18, height: 8),
+      _fillPaint,
+    );
     if (isDusk) {
       _fillPaint.color = Color.fromRGBO(255, 224, 130, 0.28 * flicker);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx + 5, cy + 2), width: 32 * flicker, height: 15 * flicker),
+        Rect.fromCenter(
+          center: Offset(cx + 5, cy + 2),
+          width: 32 * flicker,
+          height: 15 * flicker,
+        ),
         _fillPaint,
       );
     }
@@ -1624,17 +1832,21 @@ class BuildingsPainter {
     canvas.save();
     canvas.translate(cx, cy);
 
-    _fillPaint.shader = isDusk ? _lanternDuskGlowShader : _lanternDayGlowShader;
-    canvas.drawCircle(
-      const Offset(7, -22),
-      (isDusk ? 28.0 : 15.0) * flicker,
-      _fillPaint,
-    );
-    _fillPaint.shader = null;
+    if (isDusk) {
+      _fillPaint.shader = _lanternDuskGlowShader;
+      canvas.drawCircle(const Offset(7, -22), 28.0 * flicker, _fillPaint);
+      _fillPaint.shader = null;
+    } else {
+      _fillPaint.color = Color.fromRGBO(255, 241, 118, 0.22 * flicker);
+      canvas.drawCircle(const Offset(7, -22), 11.0 * flicker, _fillPaint);
+    }
 
     // Stone collar base + curved wrought-iron shepherd's hook
     _fillPaint.color = const Color(0xFF8D827A);
-    canvas.drawOval(Rect.fromCenter(center: const Offset(0, 1), width: 12, height: 6), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(0, 1), width: 12, height: 6),
+      _fillPaint,
+    );
 
     _pathA
       ..reset()
@@ -1648,7 +1860,9 @@ class BuildingsPainter {
     canvas.drawPath(_pathA, _strokePaint);
 
     // Hexagonal brass lantern glass & flame core
-    _fillPaint.color = isDusk ? const Color(0xFFFFEE58) : const Color(0xFFFFF59D);
+    _fillPaint.color = isDusk
+        ? const Color(0xFFFFEE58)
+        : const Color(0xFFFFF59D);
     canvas.drawRRect(_lanternGlassRRect, _fillPaint);
     if (isDusk) {
       _fillPaint.color = const Color(0xFFFFFFFF);
@@ -1661,7 +1875,11 @@ class BuildingsPainter {
     _strokePaint
       ..color = const Color(0x665D4037)
       ..strokeWidth = 0.9;
-    canvas.drawLine(const Offset(7, -27.5), const Offset(7, -16.5), _strokePaint);
+    canvas.drawLine(
+      const Offset(7, -27.5),
+      const Offset(7, -16.5),
+      _strokePaint,
+    );
 
     _pathB
       ..reset()
@@ -1680,8 +1898,14 @@ class BuildingsPainter {
     _fillPaint
       ..shader = null
       ..color = const Color(0x28261412);
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx - 21, cy + 3), width: 12, height: 6), _fillPaint);
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx + 21, cy + 3), width: 12, height: 6), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx - 21, cy + 3), width: 12, height: 6),
+      _fillPaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx + 21, cy + 3), width: 12, height: 6),
+      _fillPaint,
+    );
 
     // Timber arch frame with dark outline & sunlit bevel
     _strokePaint
@@ -1710,7 +1934,9 @@ class BuildingsPainter {
       final a = math.pi + (math.pi * i / 8.0);
       final fx = cx + math.cos(a) * 22.0 + sway * 0.5;
       final fy = cy - 7 + math.sin(a) * 29.0;
-      _fillPaint.color = i.isEven ? const Color(0xFF2E7D32) : const Color(0xFF43A047);
+      _fillPaint.color = i.isEven
+          ? const Color(0xFF2E7D32)
+          : const Color(0xFF43A047);
       canvas.drawCircle(Offset(fx, fy), 5.6, _fillPaint);
       _fillPaint.color = switch (i % 3) {
         0 => const Color(0xFFEC407A),
@@ -1731,7 +1957,6 @@ class BuildingsPainter {
     double time, {
     bool showDetailedMeters = false,
   }) {
-    _ensureShaders();
     final bob = math.sin(time * 3.5) * 2.5;
     switch (tile.landmark) {
       case LandmarkKind.treasureCache:
@@ -1739,20 +1964,26 @@ class BuildingsPainter {
         _fillPaint
           ..shader = null
           ..color = const Color(0x22261412);
-        canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + 4.5), width: 38, height: 17), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(cx, cy + 4.5), width: 38, height: 17),
+          _fillPaint,
+        );
         _fillPaint.color = const Color(0x3B1A0E0C);
-        canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + 3.5), width: 29, height: 13), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(cx, cy + 3.5), width: 29, height: 13),
+          _fillPaint,
+        );
 
         canvas.save();
         canvas.translate(cx, cy);
         if (!tile.landmarkClaimed) {
-          _fillPaint.shader = _chestGlowShader;
-          canvas.drawCircle(const Offset(0, -11), 24, _fillPaint);
-          _fillPaint.shader = null;
+          _fillPaint.color = const Color(0x28FFD54F);
+          canvas.drawCircle(const Offset(0, -11), 22, _fillPaint);
+          _fillPaint.color = const Color(0x44FFE082);
+          canvas.drawCircle(const Offset(0, -11), 13, _fillPaint);
         }
-        _fillPaint.shader = _chestWoodShader;
+        _fillPaint.color = const Color(0xFF6D4C41);
         canvas.drawRRect(_chestBodyRRect, _fillPaint);
-        _fillPaint.shader = null;
         // Propped lid & golden treasure glow seam
         _fillPaint.color = const Color(0xFFFFE082);
         canvas.drawRect(const Rect.fromLTWH(-12, -11.5, 24, 3.0), _fillPaint);
@@ -1761,7 +1992,11 @@ class BuildingsPainter {
         _strokePaint
           ..color = const Color(0x55FFF8E1)
           ..strokeWidth = 1.0;
-        canvas.drawLine(const Offset(-12, -17.5), const Offset(12, -17.5), _strokePaint);
+        canvas.drawLine(
+          const Offset(-12, -17.5),
+          const Offset(12, -17.5),
+          _strokePaint,
+        );
         _fillPaint.color = const Color(0xFFFFCA28);
         canvas.drawRect(const Rect.fromLTWH(-14, -9.5, 28, 2.8), _fillPaint);
         canvas.drawRRect(_chestLockRRect, _fillPaint);
@@ -1773,21 +2008,37 @@ class BuildingsPainter {
 
         if (!tile.landmarkClaimed) {
           _fillPaint.color = const Color(0xFFFFEE58);
-          CanvasDrawHelpers.drawStar4(canvas, Offset(cx + 8, cy - 22 + bob), 5.2, _fillPaint);
+          CanvasDrawHelpers.drawStar4(
+            canvas,
+            Offset(cx + 8, cy - 22 + bob),
+            5.2,
+            _fillPaint,
+          );
           _fillPaint.color = const Color(0xFFE91E63);
           canvas.drawCircle(Offset(cx - 6, cy - 11), 1.5, _fillPaint);
         }
         if (showDetailedMeters) {
-          CanvasDrawHelpers.drawFloatingStatusPill(canvas, cx, cy - 32 + bob, '💎');
+          CanvasDrawHelpers.drawFloatingStatusPill(
+            canvas,
+            cx,
+            cy - 32 + bob,
+            '💎',
+          );
         }
 
       case LandmarkKind.wildflowerShrine:
         _fillPaint
           ..shader = null
           ..color = const Color(0x22261412);
-        canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + 4.5), width: 34, height: 17), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(cx, cy + 4.5), width: 34, height: 17),
+          _fillPaint,
+        );
         _fillPaint.color = const Color(0x3B1A0E0C);
-        canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + 3.5), width: 25, height: 12), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(cx, cy + 3.5), width: 25, height: 12),
+          _fillPaint,
+        );
         _fillPaint.color = const Color(0xFFBDBDBD);
         canvas.drawRRect(
           RRect.fromRectAndRadius(
@@ -1807,7 +2058,11 @@ class BuildingsPainter {
         _strokePaint
           ..color = const Color(0x55FFFFFF)
           ..strokeWidth = 1.0;
-        canvas.drawLine(Offset(cx - 6, cy - 19), Offset(cx - 6, cy - 3), _strokePaint);
+        canvas.drawLine(
+          Offset(cx - 6, cy - 19),
+          Offset(cx - 6, cy - 3),
+          _strokePaint,
+        );
         _fillPaint.color = const Color(0xFF689F38);
         canvas.drawCircle(Offset(cx - 5, cy - 4), 3.6, _fillPaint);
         canvas.drawCircle(Offset(cx + 5, cy - 4), 3.2, _fillPaint);
@@ -1819,25 +2074,44 @@ class BuildingsPainter {
         _fillPaint.color = const Color(0xFFFFEE58);
         canvas.drawCircle(Offset(cx, cy - 24), 3.5, _fillPaint);
         if (showDetailedMeters) {
-          CanvasDrawHelpers.drawFloatingStatusPill(canvas, cx, cy - 42 + bob, '🌸');
+          CanvasDrawHelpers.drawFloatingStatusPill(
+            canvas,
+            cx,
+            cy - 42 + bob,
+            '🌸',
+          );
         } else if (!tile.landmarkClaimed) {
           _fillPaint.color = const Color(0xEEFFEE58);
-          CanvasDrawHelpers.drawStar4(canvas, Offset(cx, cy - 38 + bob), 5.2, _fillPaint);
+          CanvasDrawHelpers.drawStar4(
+            canvas,
+            Offset(cx, cy - 38 + bob),
+            5.2,
+            _fillPaint,
+          );
         }
 
       case LandmarkKind.oasisFountain:
         _fillPaint
           ..shader = null
           ..color = const Color(0x22261412);
-        canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + 5), width: 52, height: 25), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(cx, cy + 5), width: 52, height: 25),
+          _fillPaint,
+        );
         _fillPaint.color = const Color(0x3B1A0E0C);
-        canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + 3.5), width: 42, height: 20), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(cx, cy + 3.5), width: 42, height: 20),
+          _fillPaint,
+        );
 
         canvas.save();
         canvas.translate(cx, cy);
         // Tier 1 sculpted marble basin with sunlit bevel rim
         _fillPaint.color = const Color(0xFFCFD8DC);
-        canvas.drawOval(Rect.fromCenter(center: const Offset(0, -3), width: 46, height: 22), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(0, -3), width: 46, height: 22),
+          _fillPaint,
+        );
         _strokePaint
           ..color = const Color(0x77FFFFFF)
           ..strokeWidth = 1.2;
@@ -1848,31 +2122,64 @@ class BuildingsPainter {
           false,
           _strokePaint,
         );
-        _fillPaint.shader = _fountainWaterShader;
-        canvas.drawOval(Rect.fromCenter(center: const Offset(0, -5), width: 35, height: 15), _fillPaint);
-        _fillPaint.shader = null;
+        _fillPaint.color = const Color(0xFF0288D1);
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(0, -5), width: 35, height: 15),
+          _fillPaint,
+        );
+        _fillPaint.color = const Color(0xFF29B6F6);
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(-2, -6), width: 24, height: 9.5),
+          _fillPaint,
+        );
         // Central carved pillar & Tier 2 upper bowl
         _fillPaint.color = const Color(0xFFECEFF1);
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(center: const Offset(0, -16), width: 10, height: 20),
+            Rect.fromCenter(
+              center: const Offset(0, -16),
+              width: 10,
+              height: 20,
+            ),
             const Radius.circular(4),
           ),
           _fillPaint,
         );
         _fillPaint.color = const Color(0xFFCFD8DC);
-        canvas.drawOval(Rect.fromCenter(center: const Offset(0, -21), width: 24, height: 11), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(0, -21), width: 24, height: 11),
+          _fillPaint,
+        );
         _fillPaint.color = const Color(0xFF4FC3F7);
-        canvas.drawOval(Rect.fromCenter(center: const Offset(0, -22), width: 18, height: 7), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(0, -22), width: 18, height: 7),
+          _fillPaint,
+        );
         // Animated arcing water jets splashing into both tiers
         final phase = (time * 1.85) % 1.0;
         final phase2 = (time * 1.85 + 0.5) % 1.0;
         _fillPaint.color = Color.fromRGBO(225, 245, 254, (1.0 - phase) * 0.88);
-        canvas.drawCircle(Offset(-11 * phase, -28 + phase * 20), 2.3, _fillPaint);
-        canvas.drawCircle(Offset(11 * phase, -28 + phase * 20), 2.3, _fillPaint);
+        canvas.drawCircle(
+          Offset(-11 * phase, -28 + phase * 20),
+          2.3,
+          _fillPaint,
+        );
+        canvas.drawCircle(
+          Offset(11 * phase, -28 + phase * 20),
+          2.3,
+          _fillPaint,
+        );
         _fillPaint.color = Color.fromRGBO(225, 245, 254, (1.0 - phase2) * 0.82);
-        canvas.drawCircle(Offset(-6 * phase2, -29 + phase2 * 9), 1.8, _fillPaint);
-        canvas.drawCircle(Offset(6 * phase2, -29 + phase2 * 9), 1.8, _fillPaint);
+        canvas.drawCircle(
+          Offset(-6 * phase2, -29 + phase2 * 9),
+          1.8,
+          _fillPaint,
+        );
+        canvas.drawCircle(
+          Offset(6 * phase2, -29 + phase2 * 9),
+          1.8,
+          _fillPaint,
+        );
         canvas.restore();
 
         if (showDetailedMeters) {
@@ -1884,7 +2191,12 @@ class BuildingsPainter {
           );
         } else if (!tile.landmarkClaimed) {
           _fillPaint.color = const Color(0xEEFFEE58);
-          CanvasDrawHelpers.drawStar4(canvas, Offset(cx, cy - 36 + bob), 5.2, _fillPaint);
+          CanvasDrawHelpers.drawStar4(
+            canvas,
+            Offset(cx, cy - 36 + bob),
+            5.2,
+            _fillPaint,
+          );
         }
 
       case LandmarkKind.none:

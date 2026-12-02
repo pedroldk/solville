@@ -26,17 +26,7 @@ abstract final class SolvilleTheme {
   static const Color _softBorderColor = Color(0x78795548);
 
   static const List<BoxShadow> _panelShadow = <BoxShadow>[
-    BoxShadow(
-      color: Color(0x283E2723),
-      blurRadius: 12,
-      offset: Offset(0, 3),
-    ),
-    BoxShadow(
-      color: Color(0x14FFFFFF),
-      blurRadius: 1,
-      spreadRadius: 0.5,
-      offset: Offset(0, -1),
-    ),
+    BoxShadow(color: Color(0x283E2723), blurRadius: 4, offset: Offset(0, 3)),
   ];
 
   static const Border _defaultPanelBorder = Border.fromBorderSide(
@@ -100,8 +90,8 @@ abstract final class SolvilleTheme {
           boxShadow: const <BoxShadow>[
             BoxShadow(
               color: Color(0x361A0D07),
-              blurRadius: 8,
-              offset: Offset(0, 3),
+              blurRadius: 3,
+              offset: Offset(0, 2),
             ),
           ],
         ),
@@ -167,16 +157,8 @@ abstract final class SolvilleTheme {
   );
 
   static const List<BoxShadow> _hudBarShadow = <BoxShadow>[
-    BoxShadow(
-      color: cedarDark,
-      offset: Offset(0, 3),
-      blurRadius: 0,
-    ),
-    BoxShadow(
-      color: Color(0x36261412),
-      offset: Offset(0, 6),
-      blurRadius: 14,
-    ),
+    BoxShadow(color: cedarDark, offset: Offset(0, 3), blurRadius: 0),
+    BoxShadow(color: Color(0x30261412), offset: Offset(0, 4), blurRadius: 4),
   ];
 
   static const BoxDecoration _hudBarR15 = BoxDecoration(
@@ -251,11 +233,7 @@ abstract final class SolvilleTheme {
       BorderSide(color: Color(0xFFE65100), width: 1.8),
     ),
     boxShadow: <BoxShadow>[
-      BoxShadow(
-        color: Color(0x4DFFCA28),
-        blurRadius: 8,
-        offset: Offset(0, 2),
-      ),
+      BoxShadow(color: Color(0x4DFFCA28), blurRadius: 3, offset: Offset(0, 2)),
     ],
   );
 
@@ -270,11 +248,7 @@ abstract final class SolvilleTheme {
       BorderSide(color: Color(0xFFE65100), width: 1.8),
     ),
     boxShadow: <BoxShadow>[
-      BoxShadow(
-        color: Color(0x4DFFCA28),
-        blurRadius: 8,
-        offset: Offset(0, 2),
-      ),
+      BoxShadow(color: Color(0x4DFFCA28), blurRadius: 3, offset: Offset(0, 2)),
     ],
   );
 
@@ -330,10 +304,7 @@ abstract final class SolvilleTheme {
       gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: <Color>[
-          Color.lerp(color, Colors.white, 0.25) ?? color,
-          color,
-        ],
+        colors: <Color>[Color.lerp(color, Colors.white, 0.25) ?? color, color],
       ),
       borderRadius: BorderRadius.circular(radius),
       border: borderColor == timberBorder
@@ -367,7 +338,7 @@ abstract final class SolvilleTheme {
           color: highlighted
               ? const Color(0x36FFB300)
               : const Color(0x143E2723),
-          blurRadius: highlighted ? 10 : 6,
+          blurRadius: highlighted ? 4 : 3,
           offset: const Offset(0, 2),
         ),
       ],
@@ -388,7 +359,7 @@ abstract final class SolvilleTheme {
       boxShadow: const <BoxShadow>[
         BoxShadow(
           color: Color(0x4DFFCA28),
-          blurRadius: 8,
+          blurRadius: 3,
           offset: Offset(0, 2),
         ),
       ],

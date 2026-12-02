@@ -191,13 +191,7 @@ class _BottomToolDockState extends State<BottomToolDock> {
             ),
 
           // Row 3: Unified 5-Button Zen Dock + Camera Re-center Icon
-          _buildUnifiedDock(
-            l10n,
-            controller,
-            state,
-            game,
-            isMobile: isMobile,
-          ),
+          _buildUnifiedDock(l10n, controller, state, game, isMobile: isMobile),
         ],
       ),
     );
@@ -216,10 +210,17 @@ class _BottomToolDockState extends State<BottomToolDock> {
         state.activeTool == ToolMode.compost ||
         state.activeTool == ToolMode.remove;
 
-    final (String manualEmoji, String manualLabel, SolvilleIconKind manualIconKind) =
-        switch (state.activeTool) {
+    final (
+      String manualEmoji,
+      String manualLabel,
+      SolvilleIconKind manualIconKind,
+    ) = switch (state.activeTool) {
       ToolMode.water => ('🪣', l10n.toolWater, SolvilleIconKind.waterCan),
-      ToolMode.compost => ('✨', l10n.toolCompost, SolvilleIconKind.sparkleCompost),
+      ToolMode.compost => (
+        '✨',
+        l10n.toolCompost,
+        SolvilleIconKind.sparkleCompost,
+      ),
       ToolMode.remove => ('🌿', l10n.toolRemove, SolvilleIconKind.leafUntill),
       _ => ('⛏️', l10n.toolDig, SolvilleIconKind.trowel),
     };
@@ -228,8 +229,7 @@ class _BottomToolDockState extends State<BottomToolDock> {
         state.activeTool == ToolMode.seed || _activeTray == _ActiveTray.seeds;
     final isBuildSelected =
         state.activeTool == ToolMode.build || _activeTray == _ActiveTray.build;
-    final isManualSelected =
-        isManualActive || _activeTray == _ActiveTray.tools;
+    final isManualSelected = isManualActive || _activeTray == _ActiveTray.tools;
     final isSweepSelected = controller.paintSweepMode;
 
     Widget wrapOnboardingTool(Widget child, {required bool isSelected}) {
@@ -313,10 +313,7 @@ class _BottomToolDockState extends State<BottomToolDock> {
                     showHotkey: false,
                     compact: true,
                     emoji: manualEmoji,
-                    customIcon: SolvilleIcon(
-                      kind: manualIconKind,
-                      size: 18,
-                    ),
+                    customIcon: SolvilleIcon(kind: manualIconKind, size: 18),
                     label: manualLabel,
                     selected: isManualSelected,
                     onTap: () => _toggleTray(_ActiveTray.tools),
@@ -448,7 +445,9 @@ class _ManualToolsTray extends StatelessWidget {
                     size: 30,
                     iconSize: 16,
                     borderRadius: 15,
-                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
                     onPressed: onClose,
                   ),
                 ],
@@ -626,7 +625,9 @@ class _SeedSelectorStrip extends StatelessWidget {
                     size: 30,
                     iconSize: 16,
                     borderRadius: 15,
-                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
                     onPressed: onCloseTray,
                   ),
                 ],
@@ -734,7 +735,9 @@ class _BuildSelectorStrip extends StatelessWidget {
                     size: 30,
                     iconSize: 16,
                     borderRadius: 15,
-                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
                     onPressed: onCloseTray,
                   ),
                 ],
@@ -889,163 +892,158 @@ class _ToolSlotButtonState extends State<_ToolSlotButton> {
               scale: scale,
               duration: const Duration(milliseconds: 95),
               curve: Curves.easeOutBack,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                curve: Curves.easeOutCubic,
-                transform: Matrix4.translationValues(0, hoverShift, 0),
-                padding: EdgeInsets.only(top: topPad, bottom: currentLip),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.topCenter,
-                  children: <Widget>[
-                    Container(
-                      constraints: widget.compact
-                          ? const BoxConstraints(minWidth: 0, minHeight: 44)
-                          : const BoxConstraints(minWidth: 68, minHeight: 50),
-                      padding: widget.compact
-                          ? const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 4,
-                            )
-                          : const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                      decoration: BoxDecoration(
-                        gradient: widget.selected
-                            ? selectedGradient
-                            : const LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                stops: <double>[0.0, 0.16, 1.0],
-                                colors: <Color>[
-                                  Color(0xFFFFFFFF),
-                                  Color(0xFFFFFCF3),
-                                  Color(0xFFF6E6C5),
-                                ],
+              child: Transform.translate(
+                offset: Offset(0, hoverShift),
+                child: Padding(
+                  padding: EdgeInsets.only(top: topPad, bottom: currentLip),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.topCenter,
+                    children: <Widget>[
+                      Container(
+                        constraints: widget.compact
+                            ? const BoxConstraints(minWidth: 0, minHeight: 44)
+                            : const BoxConstraints(minWidth: 68, minHeight: 50),
+                        padding: widget.compact
+                            ? const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 4,
+                              )
+                            : const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
                               ),
-                        borderRadius: BorderRadius.circular(radius),
-                        border: Border.all(
-                          color: _focused
-                              ? SolvilleTheme.focusRing
-                              : (widget.selected
-                                    ? selectedBorderColor
-                                    : const Color(0x886D442B)),
-                          width: (_focused || widget.selected) ? 1.8 : 1.25,
-                        ),
-                        boxShadow: <BoxShadow>[
-                          if (_focused)
-                            const BoxShadow(
-                              color: SolvilleTheme.focusGlow,
-                              blurRadius: 4,
-                              spreadRadius: 2.0,
-                            ),
-                          if (widget.selected) ...<BoxShadow>[
+                        decoration: BoxDecoration(
+                          gradient: widget.selected
+                              ? selectedGradient
+                              : const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  stops: <double>[0.0, 0.16, 1.0],
+                                  colors: <Color>[
+                                    Color(0xFFFFFFFF),
+                                    Color(0xFFFFFCF3),
+                                    Color(0xFFF6E6C5),
+                                  ],
+                                ),
+                          borderRadius: BorderRadius.circular(radius),
+                          border: Border.all(
+                            color: _focused
+                                ? SolvilleTheme.focusRing
+                                : (widget.selected
+                                      ? selectedBorderColor
+                                      : const Color(0x886D442B)),
+                            width: (_focused || widget.selected) ? 1.8 : 1.25,
+                          ),
+                          boxShadow: <BoxShadow>[
                             BoxShadow(
-                              color: selectedLipColor,
+                              color: widget.selected
+                                  ? selectedLipColor
+                                  : const Color(0xFFC4AA80),
                               offset: Offset(0, currentLip),
                               blurRadius: 0,
                             ),
-                            BoxShadow(
-                              color: selectedGlowColor,
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ] else ...<BoxShadow>[
-                            BoxShadow(
-                              color: const Color(0xFFC4AA80),
-                              offset: Offset(0, currentLip),
-                              blurRadius: 0,
-                            ),
-                            if (_hovered && !_pressed)
+                            if (_focused)
+                              const BoxShadow(
+                                color: SolvilleTheme.focusGlow,
+                                blurRadius: 4,
+                                spreadRadius: 1.5,
+                              )
+                            else if (widget.selected)
+                              BoxShadow(
+                                color: selectedGlowColor,
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              )
+                            else if (_hovered && !_pressed)
                               const BoxShadow(
                                 color: Color(0x30FFCA28),
-                                blurRadius: 5,
+                                blurRadius: 3,
                                 offset: Offset(0, 2),
                               ),
                           ],
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              if (widget.showHotkey) ...<Widget>[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: widget.selected
-                                        ? const Color(0x33E65100)
-                                        : const Color(0x1F4E342E),
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                  child: Text(
-                                    widget.hotkey,
-                                    style: const TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w900,
-                                      color: SolvilleTheme.timberMuted,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: <Widget>[
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                if (widget.showHotkey) ...<Widget>[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: widget.selected
+                                          ? const Color(0x33E65100)
+                                          : const Color(0x1F4E342E),
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                    child: Text(
+                                      widget.hotkey,
+                                      style: const TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: SolvilleTheme.timberMuted,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                              if (widget.customIcon != null)
-                                widget.customIcon!
-                              else if (widget.icon != null)
-                                Icon(
-                                  widget.icon,
-                                  size: widget.compact ? 17 : 18,
-                                  color: widget.selected
-                                      ? activeNotchColor
-                                      : SolvilleTheme.timberDark,
-                                )
-                              else
-                                Text(
-                                  widget.emoji ?? '',
-                                  style: TextStyle(
-                                    fontSize: widget.compact ? 15 : 17,
+                                  const SizedBox(width: 4),
+                                ],
+                                if (widget.customIcon != null)
+                                  widget.customIcon!
+                                else if (widget.icon != null)
+                                  Icon(
+                                    widget.icon,
+                                    size: widget.compact ? 17 : 18,
+                                    color: widget.selected
+                                        ? activeNotchColor
+                                        : SolvilleTheme.timberDark,
+                                  )
+                                else
+                                  Text(
+                                    widget.emoji ?? '',
+                                    style: TextStyle(
+                                      fontSize: widget.compact ? 15 : 17,
+                                    ),
                                   ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                widget.label,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: SolvilleTheme.timberDark,
+                                  fontSize: widget.compact ? 10.5 : 11.5,
+                                  fontWeight: widget.selected
+                                      ? FontWeight.w900
+                                      : FontWeight.w800,
                                 ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              widget.label,
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: SolvilleTheme.timberDark,
-                                fontSize: widget.compact ? 10.5 : 11.5,
-                                fontWeight: widget.selected
-                                    ? FontWeight.w900
-                                    : FontWeight.w800,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (widget.selected)
-                      Positioned(
-                        top: -1.5,
-                        child: Container(
-                          width: 18,
-                          height: 3.5,
-                          decoration: BoxDecoration(
-                            color: activeNotchColor,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
+                          ],
                         ),
                       ),
-                  ],
+                      if (widget.selected)
+                        Positioned(
+                          top: -1.5,
+                          child: Container(
+                            width: 18,
+                            height: 3.5,
+                            decoration: BoxDecoration(
+                              color: activeNotchColor,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -9,7 +9,17 @@ import '../../domain/models/game_state.dart';
 import '../../domain/models/grid_pos.dart';
 import 'canvas_draw_helpers.dart';
 
-enum ParticleShape { circle, star4, droplet, leaf, clod, petal, smoke, ring, text }
+enum ParticleShape {
+  circle,
+  star4,
+  droplet,
+  leaf,
+  clod,
+  petal,
+  smoke,
+  ring,
+  text,
+}
 
 /// Floating particle, arcing droplet/clod, expanding ripple, or text popup
 /// in world coordinates with simple gravity, drag, and rotation physics.
@@ -100,31 +110,6 @@ class CharactersAndFxPainter {
     const Rect.fromLTWH(-4, -3, 7.5, 6),
     const Radius.circular(2),
   );
-  static Shader? _fireflyGlowShader;
-  static Shader? _starGlowShader;
-
-  static void _ensureShaders() {
-    _fireflyGlowShader ??= Gradient.radial(
-      Offset.zero,
-      12.0,
-      const <Color>[
-        Color(0x99FFEE58),
-        Color(0x44FFD54F),
-        Color(0x00FFD54F),
-      ],
-      const <double>[0.0, 0.45, 1.0],
-    );
-    _starGlowShader ??= Gradient.radial(
-      Offset.zero,
-      9.0,
-      const <Color>[
-        Color(0x66FFF176),
-        Color(0x22FFD54F),
-        Color(0x00FFD54F),
-      ],
-      const <double>[0.0, 0.5, 1.0],
-    );
-  }
 
   static const TextStyle _villagerCravingStyle = TextStyle(
     color: Color(0xFF3E2723),
@@ -250,11 +235,19 @@ class CharactersAndFxPainter {
     // Articulated gardening boots
     _fillPaint.color = const Color(0xFF5D4037);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(-4.2 + step * 0.6, -1.2), width: 6.8, height: 4.5),
+      Rect.fromCenter(
+        center: Offset(-4.2 + step * 0.6, -1.2),
+        width: 6.8,
+        height: 4.5,
+      ),
       _fillPaint,
     );
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(4.2 - step * 0.6, -1.2), width: 6.8, height: 4.5),
+      Rect.fromCenter(
+        center: Offset(4.2 - step * 0.6, -1.2),
+        width: 6.8,
+        height: 4.5,
+      ),
       _fillPaint,
     );
 
@@ -307,36 +300,79 @@ class CharactersAndFxPainter {
     _fillPaint.color = const Color(0xFFFFCCBC);
     canvas.drawCircle(Offset(0, -26.5 - bob), 7.4, _fillPaint);
     _fillPaint.color = const Color(0x66FF8A80);
-    canvas.drawOval(Rect.fromCenter(center: Offset(-3.8, -24.5 - bob), width: 3.0, height: 1.8), _fillPaint);
-    canvas.drawOval(Rect.fromCenter(center: Offset(3.8, -24.5 - bob), width: 3.0, height: 1.8), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(-3.8, -24.5 - bob),
+        width: 3.0,
+        height: 1.8,
+      ),
+      _fillPaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(3.8, -24.5 - bob),
+        width: 3.0,
+        height: 1.8,
+      ),
+      _fillPaint,
+    );
 
     final isBlinking = (animTime % 4.2) > 4.05;
     if (isBlinking) {
       _strokePaint
         ..color = const Color(0xFF3E2723)
         ..strokeWidth = 1.2;
-      canvas.drawLine(Offset(-3.5 + dirSign * 0.6, -26.8 - bob), Offset(-1.5 + dirSign * 0.6, -26.8 - bob), _strokePaint);
-      canvas.drawLine(Offset(1.5 + dirSign * 0.6, -26.8 - bob), Offset(3.5 + dirSign * 0.6, -26.8 - bob), _strokePaint);
+      canvas.drawLine(
+        Offset(-3.5 + dirSign * 0.6, -26.8 - bob),
+        Offset(-1.5 + dirSign * 0.6, -26.8 - bob),
+        _strokePaint,
+      );
+      canvas.drawLine(
+        Offset(1.5 + dirSign * 0.6, -26.8 - bob),
+        Offset(3.5 + dirSign * 0.6, -26.8 - bob),
+        _strokePaint,
+      );
     } else {
       _fillPaint.color = const Color(0xFF3E2723);
-      canvas.drawCircle(Offset(-2.4 + dirSign * 0.7, -26.8 - bob), 1.05, _fillPaint);
-      canvas.drawCircle(Offset(2.4 + dirSign * 0.7, -26.8 - bob), 1.05, _fillPaint);
+      canvas.drawCircle(
+        Offset(-2.4 + dirSign * 0.7, -26.8 - bob),
+        1.05,
+        _fillPaint,
+      );
+      canvas.drawCircle(
+        Offset(2.4 + dirSign * 0.7, -26.8 - bob),
+        1.05,
+        _fillPaint,
+      );
     }
 
     // Cozy woven straw sunhat with coral ribbon & fluttering tails
     _fillPaint.color = const Color(0x444E342E);
-    canvas.drawOval(Rect.fromCenter(center: Offset(0, -30.5 - bob), width: 27, height: 9.5), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(0, -30.5 - bob), width: 27, height: 9.5),
+      _fillPaint,
+    );
     _fillPaint.color = const Color(0xFFFFE082);
-    canvas.drawOval(Rect.fromCenter(center: Offset(0, -31.5 - bob), width: 27, height: 9.2), _fillPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(0, -31.5 - bob), width: 27, height: 9.2),
+      _fillPaint,
+    );
     _strokePaint
       ..color = const Color(0x888D6E63)
       ..strokeWidth = 1.1;
-    canvas.drawOval(Rect.fromCenter(center: Offset(0, -31.5 - bob), width: 27, height: 9.2), _strokePaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(0, -31.5 - bob), width: 27, height: 9.2),
+      _strokePaint,
+    );
 
     _fillPaint.color = const Color(0xFFFFD54F);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(0, -35.2 - bob), width: 15.5, height: 7.5),
+        Rect.fromCenter(
+          center: Offset(0, -35.2 - bob),
+          width: 15.5,
+          height: 7.5,
+        ),
         const Radius.circular(4),
       ),
       _fillPaint,
@@ -344,7 +380,11 @@ class CharactersAndFxPainter {
     _strokePaint
       ..color = const Color(0xFFEF5350)
       ..strokeWidth = 2.2;
-    canvas.drawLine(Offset(-7.2, -32.2 - bob), Offset(7.2, -32.2 - bob), _strokePaint);
+    canvas.drawLine(
+      Offset(-7.2, -32.2 - bob),
+      Offset(7.2, -32.2 - bob),
+      _strokePaint,
+    );
     final ribbonFlutter = math.sin(animTime * 6.0) * 1.4;
     canvas.drawLine(
       Offset(-dirSign * 7.2, -32.2 - bob),
@@ -372,7 +412,11 @@ class CharactersAndFxPainter {
           _strokePaint
             ..color = const Color(0xFFD87A32)
             ..strokeWidth = 1.8;
-          canvas.drawLine(Offset(dirSign * 2, -1), Offset(dirSign * 8, -4.5), _strokePaint);
+          canvas.drawLine(
+            Offset(dirSign * 2, -1),
+            Offset(dirSign * 8, -4.5),
+            _strokePaint,
+          );
           // Graceful arcing water stream + animated falling droplets
           _shapePath
             ..reset()
@@ -385,8 +429,12 @@ class CharactersAndFxPainter {
           for (var d = 0; d < 3; d++) {
             final dp = (animTime * 4.5 + d * 0.33) % 1.0;
             final omt = 1.0 - dp;
-            final dx = omt * omt * (dirSign * 8.2) + 2 * omt * dp * (dirSign * 14.5) + dp * dp * (dirSign * 18.0);
-            final dy = omt * omt * (-4.5) + 2 * omt * dp * (-6.0) + dp * dp * (5.5);
+            final dx =
+                omt * omt * (dirSign * 8.2) +
+                2 * omt * dp * (dirSign * 14.5) +
+                dp * dp * (dirSign * 18.0);
+            final dy =
+                omt * omt * (-4.5) + 2 * omt * dp * (-6.0) + dp * dp * (5.5);
             _fillPaint.color = const Color(0xFF81D4FA);
             canvas.drawCircle(Offset(dx, dy), 1.35, _fillPaint);
           }
@@ -394,7 +442,11 @@ class CharactersAndFxPainter {
             ..color = Color.fromRGBO(179, 229, 252, 0.65 * arcAlpha)
             ..strokeWidth = 1.1;
           canvas.drawOval(
-            Rect.fromCenter(center: Offset(dirSign * 18.0, 6.2), width: 7.5, height: 3.4),
+            Rect.fromCenter(
+              center: Offset(dirSign * 18.0, 6.2),
+              width: 7.5,
+              height: 3.4,
+            ),
             _strokePaint,
           );
         case ActionKind.dig:
@@ -413,10 +465,18 @@ class CharactersAndFxPainter {
           _strokePaint
             ..color = const Color(0xFF8D6E63)
             ..strokeWidth = 2.0;
-          canvas.drawLine(const Offset(0, 1), Offset(dirSign * 3.5, -8), _strokePaint);
+          canvas.drawLine(
+            const Offset(0, 1),
+            Offset(dirSign * 3.5, -8),
+            _strokePaint,
+          );
           _fillPaint.color = const Color(0xFFB0BEC5);
           canvas.drawOval(
-            Rect.fromCenter(center: Offset(dirSign * 4.5, -9.5), width: 4.5, height: 5.5),
+            Rect.fromCenter(
+              center: Offset(dirSign * 4.5, -9.5),
+              width: 4.5,
+              height: 5.5,
+            ),
             _fillPaint,
           );
         case ActionKind.placeBuild:
@@ -434,11 +494,19 @@ class CharactersAndFxPainter {
           _strokePaint
             ..color = const Color(0xFF8D6E63)
             ..strokeWidth = 2.0;
-          canvas.drawLine(const Offset(0, 1), Offset(dirSign * 2.5, -7.5), _strokePaint);
+          canvas.drawLine(
+            const Offset(0, 1),
+            Offset(dirSign * 2.5, -7.5),
+            _strokePaint,
+          );
           _fillPaint.color = const Color(0xFF5D4037);
           canvas.drawRRect(
             RRect.fromRectAndRadius(
-              Rect.fromCenter(center: Offset(dirSign * 3.0, -8.5), width: 7.5, height: 4.2),
+              Rect.fromCenter(
+                center: Offset(dirSign * 3.0, -8.5),
+                width: 7.5,
+                height: 4.2,
+              ),
               const Radius.circular(1.2),
             ),
             _fillPaint,
@@ -447,7 +515,11 @@ class CharactersAndFxPainter {
           // Warm harvest/plant basket & sparkle flourish
           _fillPaint.color = const Color(0xFFD7A86E);
           canvas.drawOval(
-            Rect.fromCenter(center: Offset(dirSign * 2.5, -3.0), width: 6.5, height: 5.0),
+            Rect.fromCenter(
+              center: Offset(dirSign * 2.5, -3.0),
+              width: 6.5,
+              height: 5.0,
+            ),
             _fillPaint,
           );
           _fillPaint.color = Color.fromRGBO(255, 238, 88, 0.85 * arcAlpha);
@@ -497,20 +569,20 @@ class CharactersAndFxPainter {
   }
 
   ActionKind _actionKindForWorkEmoji(String emoji) => switch (emoji) {
-        '⛏️' => ActionKind.dig,
-        '🌱' => ActionKind.plant,
-        '💧' => ActionKind.water,
-        '✨' => ActionKind.compost,
-        '📦' => ActionKind.harvest,
-        '🪙' => ActionKind.sellAtStall,
-        '🏠' => ActionKind.storeInBarn,
-        '🌾' => ActionKind.tendAnimal,
-        '🫙' => ActionKind.loadArtisan,
-        '🔨' => ActionKind.placeBuild,
-        '🌿' => ActionKind.removeStructure,
-        '💎' => ActionKind.claimLandmark,
-        _ => ActionKind.harvest,
-      };
+    '⛏️' => ActionKind.dig,
+    '🌱' => ActionKind.plant,
+    '💧' => ActionKind.water,
+    '✨' => ActionKind.compost,
+    '📦' => ActionKind.harvest,
+    '🪙' => ActionKind.sellAtStall,
+    '🏠' => ActionKind.storeInBarn,
+    '🌾' => ActionKind.tendAnimal,
+    '🫙' => ActionKind.loadArtisan,
+    '🔨' => ActionKind.placeBuild,
+    '🌿' => ActionKind.removeStructure,
+    '💎' => ActionKind.claimLandmark,
+    _ => ActionKind.harvest,
+  };
 
   void drawVillager(
     Canvas canvas,
@@ -538,18 +610,34 @@ class CharactersAndFxPainter {
     // Soft cast shadow & boots
     _fillPaint.color = const Color(0x2E1B0E0C);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx + sunOffsetX, cy + 2.5), width: 22, height: 10),
+      Rect.fromCenter(
+        center: Offset(cx + sunOffsetX, cy + 2.5),
+        width: 22,
+        height: 10,
+      ),
       _fillPaint,
     );
     _fillPaint.color = const Color(0xFF4E342E);
-    canvas.drawCircle(Offset(cx - 3 + step * 0.5, cy - 0.5 - happyHop * 0.5), 2.5, _fillPaint);
-    canvas.drawCircle(Offset(cx + 3 - step * 0.5, cy - 0.5 - happyHop * 0.5), 2.5, _fillPaint);
+    canvas.drawCircle(
+      Offset(cx - 3 + step * 0.5, cy - 0.5 - happyHop * 0.5),
+      2.5,
+      _fillPaint,
+    );
+    canvas.drawCircle(
+      Offset(cx + 3 - step * 0.5, cy - 0.5 - happyHop * 0.5),
+      2.5,
+      _fillPaint,
+    );
 
     // Shaded villager tunic & cozy apron/vest detail
     _fillPaint.color = villager.tunicColor;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx, cy - 11.5 - bob), width: 14, height: 16),
+        Rect.fromCenter(
+          center: Offset(cx, cy - 11.5 - bob),
+          width: 14,
+          height: 16,
+        ),
         const Radius.circular(5.5),
       ),
       _fillPaint,
@@ -560,7 +648,11 @@ class CharactersAndFxPainter {
       _fillPaint.color = const Color(0xFFFFF8E1);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(cx, cy - 9.5 - bob), width: 9.5, height: 11),
+          Rect.fromCenter(
+            center: Offset(cx, cy - 9.5 - bob),
+            width: 9.5,
+            height: 11,
+          ),
           const Radius.circular(3),
         ),
         _fillPaint,
@@ -568,19 +660,33 @@ class CharactersAndFxPainter {
       _fillPaint.color = const Color(0xFFD49B35);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(cx + 6.5, cy - 12.5 - bob), width: 3.8, height: 9.5),
+          Rect.fromCenter(
+            center: Offset(cx + 6.5, cy - 12.5 - bob),
+            width: 3.8,
+            height: 9.5,
+          ),
           const Radius.circular(1.9),
         ),
         _fillPaint,
       );
       _fillPaint.color = const Color(0xFFFFE082);
-      canvas.drawRect(Rect.fromLTWH(cx + 5.6, cy - 14.5 - bob, 1.8, 1.0), _fillPaint);
-      canvas.drawRect(Rect.fromLTWH(cx + 5.6, cy - 11.5 - bob, 1.8, 1.0), _fillPaint);
+      canvas.drawRect(
+        Rect.fromLTWH(cx + 5.6, cy - 14.5 - bob, 1.8, 1.0),
+        _fillPaint,
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(cx + 5.6, cy - 11.5 - bob, 1.8, 1.0),
+        _fillPaint,
+      );
     } else if (villager.variant == 2) {
       // Florist Mina fragrant wrapped flower bouquet
       _fillPaint.color = const Color(0xFFFFF8E1);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx + 6.5, cy - 9.5 - bob), width: 4.8, height: 7.2),
+        Rect.fromCenter(
+          center: Offset(cx + 6.5, cy - 9.5 - bob),
+          width: 4.8,
+          height: 7.2,
+        ),
         _fillPaint,
       );
       _fillPaint.color = const Color(0xFFEC407A);
@@ -611,7 +717,11 @@ class CharactersAndFxPainter {
       _strokePaint
         ..color = const Color(0xFFFFEE58)
         ..strokeWidth = 2.6;
-      canvas.drawLine(Offset(cx - 5, cy - 17 - bob), Offset(cx + 5, cy - 6 - bob), _strokePaint);
+      canvas.drawLine(
+        Offset(cx - 5, cy - 17 - bob),
+        Offset(cx + 5, cy - 6 - bob),
+        _strokePaint,
+      );
       _fillPaint.color = const Color(0xFFFFCA28);
       canvas.drawCircle(Offset(cx - 0.5, cy - 11.5 - bob), 2.6, _fillPaint);
       _fillPaint.color = const Color(0xFFFFF9C4);
@@ -631,7 +741,11 @@ class CharactersAndFxPainter {
     // Hair cap
     _fillPaint.color = villager.hairColor;
     canvas.drawArc(
-      Rect.fromCenter(center: Offset(cx, cy - 24.5 - bob), width: 13.5, height: 11),
+      Rect.fromCenter(
+        center: Offset(cx, cy - 24.5 - bob),
+        width: 13.5,
+        height: 11,
+      ),
       math.pi,
       math.pi,
       true,
@@ -644,7 +758,11 @@ class CharactersAndFxPainter {
       _fillPaint.color = const Color(0xFFFFFFFF);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(cx, cy - 31 - bob), width: 12, height: 8.5),
+          Rect.fromCenter(
+            center: Offset(cx, cy - 31 - bob),
+            width: 12,
+            height: 8.5,
+          ),
           const Radius.circular(3.5),
         ),
         _fillPaint,
@@ -664,12 +782,20 @@ class CharactersAndFxPainter {
       // Grandpa Leo cozy tweed cap & snowy mustache
       _fillPaint.color = const Color(0xFF8D6E63);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx, cy - 28.5 - bob), width: 17, height: 5.5),
+        Rect.fromCenter(
+          center: Offset(cx, cy - 28.5 - bob),
+          width: 17,
+          height: 5.5,
+        ),
         _fillPaint,
       );
       _fillPaint.color = const Color(0xFFECEFF1);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx, cy - 21.0 - bob), width: 6.5, height: 2.6),
+        Rect.fromCenter(
+          center: Offset(cx, cy - 21.0 - bob),
+          width: 6.5,
+          height: 2.6,
+        ),
         _fillPaint,
       );
     } else if (villager.variant == 4) {
@@ -677,7 +803,11 @@ class CharactersAndFxPainter {
       _fillPaint.color = const Color(0xFFFFCA28);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(cx, cy - 27.5 - bob), width: 13.5, height: 3.8),
+          Rect.fromCenter(
+            center: Offset(cx, cy - 27.5 - bob),
+            width: 13.5,
+            height: 3.8,
+          ),
           const Radius.circular(1.8),
         ),
         _fillPaint,
@@ -719,7 +849,6 @@ class CharactersAndFxPainter {
   }
 
   void drawFloatingVfx(Canvas canvas, List<FloatingVfx> effects) {
-    _ensureShaders();
     for (var i = 0; i < effects.length; i++) {
       final fx = effects[i];
       final t = (fx.life / fx.maxLife).clamp(0.0, 1.0);
@@ -762,16 +891,17 @@ class CharactersAndFxPainter {
             );
           }
         case ParticleShape.star4:
-          canvas.save();
-          canvas.translate(fx.x, fx.y);
-          _fillPaint.shader = _starGlowShader;
-          canvas.drawCircle(Offset.zero, fx.size * 1.9, _fillPaint);
-          _fillPaint.shader = null;
-          canvas.restore();
+          final starCenter = Offset(fx.x, fx.y);
+          _fillPaint.color = fx.color.withValues(alpha: 0.18 * t);
+          canvas.drawCircle(starCenter, fx.size * 1.8, _fillPaint);
+          _fillPaint.color = const Color(
+            0xFFFFF59D,
+          ).withValues(alpha: 0.34 * t);
+          canvas.drawCircle(starCenter, fx.size * 0.95, _fillPaint);
           _fillPaint.color = fx.color.withValues(alpha: t);
           CanvasDrawHelpers.drawStar4(
             canvas,
-            Offset(fx.x, fx.y),
+            starCenter,
             fx.size * (0.55 + 0.65 * t),
             _fillPaint,
             rotation: fx.angle,
@@ -783,11 +913,20 @@ class CharactersAndFxPainter {
             ..reset()
             ..moveTo(fx.x, fx.y - r * 1.35)
             ..quadraticBezierTo(fx.x + r * 1.1, fx.y + r * 0.3, fx.x, fx.y + r)
-            ..quadraticBezierTo(fx.x - r * 1.1, fx.y + r * 0.3, fx.x, fx.y - r * 1.35)
+            ..quadraticBezierTo(
+              fx.x - r * 1.1,
+              fx.y + r * 0.3,
+              fx.x,
+              fx.y - r * 1.35,
+            )
             ..close();
           canvas.drawPath(_shapePath, _fillPaint);
           _fillPaint.color = Color.fromRGBO(255, 255, 255, 0.75 * t);
-          canvas.drawCircle(Offset(fx.x - r * 0.25, fx.y + r * 0.15), r * 0.22, _fillPaint);
+          canvas.drawCircle(
+            Offset(fx.x - r * 0.25, fx.y + r * 0.15),
+            r * 0.22,
+            _fillPaint,
+          );
         case ParticleShape.leaf:
         case ParticleShape.petal:
           _fillPaint.color = fx.color.withValues(alpha: t);
@@ -828,7 +967,11 @@ class CharactersAndFxPainter {
             _fillPaint,
           );
           _fillPaint.color = Color.fromRGBO(255, 224, 178, 0.40 * t);
-          canvas.drawCircle(Offset(fx.x - cw * 0.18, fx.y - ch * 0.18), cw * 0.16, _fillPaint);
+          canvas.drawCircle(
+            Offset(fx.x - cw * 0.18, fx.y - ch * 0.18),
+            cw * 0.16,
+            _fillPaint,
+          );
         case ParticleShape.smoke:
         case ParticleShape.circle:
           _fillPaint.color = fx.color.withValues(alpha: t);
@@ -884,7 +1027,6 @@ class CharactersAndFxPainter {
 
     // Golden twilight fireflies as evening settles over Solville
     if (dayProgress > 0.60) {
-      _ensureShaders();
       final duskAlpha = ((dayProgress - 0.60) / 0.35).clamp(0.0, 1.0);
       for (var f = 0; f < 10; f++) {
         final gx =
@@ -897,20 +1039,14 @@ class CharactersAndFxPainter {
             math.cos(animTime * 0.45 + f * 2.1) * 1.3;
         final w = iso.gridToWorld(gx, gy, gz: 0.9);
         final blink = (math.sin(animTime * 2.3 + f * 1.9) + 1.0) * 0.5;
+        final intensity = blink * duskAlpha;
+        final haloScale = 0.75 + 0.35 * blink;
         final center = Offset(w.x, w.y);
-        canvas.save();
-        canvas.translate(center.dx, center.dy);
-        _fillPaint.shader = _fireflyGlowShader;
-        _fillPaint.color = Color.fromRGBO(255, 255, 255, blink * duskAlpha);
-        canvas.drawCircle(Offset.zero, 12.0 * (0.75 + 0.35 * blink), _fillPaint);
-        _fillPaint.shader = null;
-        canvas.restore();
-        _fillPaint.color = Color.fromRGBO(
-          255,
-          255,
-          210,
-          0.94 * blink * duskAlpha,
-        );
+        _fillPaint.color = Color.fromRGBO(255, 213, 79, 0.22 * intensity);
+        canvas.drawCircle(center, 11.5 * haloScale, _fillPaint);
+        _fillPaint.color = Color.fromRGBO(255, 238, 88, 0.44 * intensity);
+        canvas.drawCircle(center, 5.6 * haloScale, _fillPaint);
+        _fillPaint.color = Color.fromRGBO(255, 255, 210, 0.94 * intensity);
         canvas.drawCircle(center, 2.2, _fillPaint);
       }
       return;
@@ -926,7 +1062,11 @@ class CharactersAndFxPainter {
 
       _fillPaint.color = const Color(0x1E000000);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(shadowPos.x, shadowPos.y), width: 8, height: 4),
+        Rect.fromCenter(
+          center: Offset(shadowPos.x, shadowPos.y),
+          width: 8,
+          height: 4,
+        ),
         _fillPaint,
       );
 
@@ -938,30 +1078,58 @@ class CharactersAndFxPainter {
       _fillPaint.color = wingColor;
       // Upper forewings + smaller hindwings
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(pos.dx - flap * 0.62, pos.dy - 1.2), width: flap * 1.15, height: 5.5),
+        Rect.fromCenter(
+          center: Offset(pos.dx - flap * 0.62, pos.dy - 1.2),
+          width: flap * 1.15,
+          height: 5.5,
+        ),
         _fillPaint,
       );
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(pos.dx + flap * 0.62, pos.dy - 1.2), width: flap * 1.15, height: 5.5),
+        Rect.fromCenter(
+          center: Offset(pos.dx + flap * 0.62, pos.dy - 1.2),
+          width: flap * 1.15,
+          height: 5.5,
+        ),
         _fillPaint,
       );
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(pos.dx - flap * 0.45, pos.dy + 2.2), width: flap * 0.85, height: 4.0),
+        Rect.fromCenter(
+          center: Offset(pos.dx - flap * 0.45, pos.dy + 2.2),
+          width: flap * 0.85,
+          height: 4.0,
+        ),
         _fillPaint,
       );
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(pos.dx + flap * 0.45, pos.dy + 2.2), width: flap * 0.85, height: 4.0),
+        Rect.fromCenter(
+          center: Offset(pos.dx + flap * 0.45, pos.dy + 2.2),
+          width: flap * 0.85,
+          height: 4.0,
+        ),
         _fillPaint,
       );
       // Delicate wing accent spots
       _fillPaint.color = const Color(0xAAFFFDE7);
-      canvas.drawCircle(Offset(pos.dx - flap * 0.62, pos.dy - 1.3), 1.0, _fillPaint);
-      canvas.drawCircle(Offset(pos.dx + flap * 0.62, pos.dy - 1.3), 1.0, _fillPaint);
+      canvas.drawCircle(
+        Offset(pos.dx - flap * 0.62, pos.dy - 1.3),
+        1.0,
+        _fillPaint,
+      );
+      canvas.drawCircle(
+        Offset(pos.dx + flap * 0.62, pos.dy - 1.3),
+        1.0,
+        _fillPaint,
+      );
       // Slim dark thorax
       _strokePaint
         ..color = const Color(0xFF4E342E)
         ..strokeWidth = 1.4;
-      canvas.drawLine(Offset(pos.dx, pos.dy - 2.6), Offset(pos.dx, pos.dy + 3.0), _strokePaint);
+      canvas.drawLine(
+        Offset(pos.dx, pos.dy - 2.6),
+        Offset(pos.dx, pos.dy + 3.0),
+        _strokePaint,
+      );
     }
 
     // Gentle sunlit floating blossom petals & warm golden sun motes
@@ -969,14 +1137,23 @@ class CharactersAndFxPainter {
     final spanX = halfSpanX * 2.0;
     final spanY = gridSize * iso.tileHeight * 0.85;
     for (var m = 0; m < 8; m++) {
-      final mx = -halfSpanX + ((animTime * (14.0 + m * 2.1) + m * 170.0) % spanX);
-      final my = 20.0 + ((animTime * (7.5 + m * 1.3) + m * 95.0) % spanY) + math.sin(animTime * 1.8 + m) * 6.0;
+      final mx =
+          -halfSpanX + ((animTime * (14.0 + m * 2.1) + m * 170.0) % spanX);
+      final my =
+          20.0 +
+          ((animTime * (7.5 + m * 1.3) + m * 95.0) % spanY) +
+          math.sin(animTime * 1.8 + m) * 6.0;
       if (m.isEven) {
-        _fillPaint.color = m % 4 == 0 ? const Color(0x88FFCCBC) : const Color(0x88FFF9C4);
+        _fillPaint.color = m % 4 == 0
+            ? const Color(0x88FFCCBC)
+            : const Color(0x88FFF9C4);
         canvas.save();
         canvas.translate(mx, my);
         canvas.rotate(animTime * 1.2 + m);
-        canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 4.6, height: 2.5), _fillPaint);
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset.zero, width: 4.6, height: 2.5),
+          _fillPaint,
+        );
         canvas.restore();
       } else {
         final twinkle = 0.45 + 0.45 * math.sin(animTime * 2.5 + m * 1.4);

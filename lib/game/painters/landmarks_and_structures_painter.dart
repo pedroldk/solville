@@ -294,7 +294,8 @@ class LandmarksAndStructuresPainter {
       StructureType.barn => (70.0, 30.0, 6.0),
       StructureType.marketStall => (64.0, 27.0, 5.0),
       StructureType.well || StructureType.henhouse => (46.0, 21.0, 4.0),
-      StructureType.lemonTree || StructureType.artisanPress => (42.0, 19.0, 4.0),
+      StructureType.lemonTree ||
+      StructureType.artisanPress => (42.0, 19.0, 4.0),
       StructureType.beehive => (34.0, 15.0, 3.0),
       StructureType.sprinklerRotary ||
       StructureType.sprinklerSolar ||
@@ -355,16 +356,11 @@ class LandmarksAndStructuresPainter {
     _fillPaint.color = const Color(0xFFFFD54F);
     canvas.drawRRect(rrect, _fillPaint);
     _strokePaint
-      ..color = const Color(0x88FFFDE7)
-      ..strokeWidth = 1.0;
-    canvas.drawRRect(rrect.deflate(1.2), _strokePaint);
-    _strokePaint
       ..color = const Color(0xFF5D4037)
       ..strokeWidth = 1.8;
     canvas.drawRRect(rrect, _strokePaint);
 
-    final startX =
-        badgeCenter.dx - ((entries.length - 1) * itemWidth) * 0.5;
+    final startX = badgeCenter.dx - ((entries.length - 1) * itemWidth) * 0.5;
     for (var i = 0; i < entries.length && i < 4; i++) {
       final e = entries[i];
       final ix = startX + i * itemWidth;
@@ -384,11 +380,7 @@ class LandmarksAndStructuresPainter {
   }
 
   /// Draws the floating `[🌿]` quick-untill badge on the inspected tile.
-  void drawInspectedActionPill(
-    Canvas canvas,
-    GridPos pos,
-    double animTime,
-  ) {
+  void drawInspectedActionPill(Canvas canvas, GridPos pos, double animTime) {
     final center = iso.tileCenterToWorld(pos);
     final bob = math.sin(animTime * 4.0) * 1.5;
     CanvasDrawHelpers.drawActionCircleBadge(
