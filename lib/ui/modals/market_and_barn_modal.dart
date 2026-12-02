@@ -27,6 +27,15 @@ class MarketAndBarnModal extends StatelessWidget {
         final charmPct = (state.charmBonus * 100).round();
         final req = market.dailyRequest;
         final express = market.expressOrder;
+        final stallFull = market.stallCrates.length >= MarketState.maxStallSlots;
+        var hotBarnCount = 0;
+        for (final entry in state.barnStock.entries) {
+          if (entry.value <= 0) continue;
+          final t = market.trendFor(entry.key);
+          if (t == MarketTrend.boom || t == MarketTrend.high) {
+            hotBarnCount += entry.value;
+          }
+        }
         final visibleProducts = ProductId.values.where((id) {
           if (!id.isSpecialtyCraft) return true;
           return (state.barnStock[id] ?? 0) > 0 ||
@@ -283,21 +292,17 @@ class MarketAndBarnModal extends StatelessWidget {
               const SizedBox(height: 14),
 
               // Stall & Barn Summary
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+              LayoutBuilder(
+                builder: (context, headerConstraints) {
+                  final canStockHot = hotBarnCount > 0 && !stallFull;
+                  final counterRow = Row(
                     children: <Widget>[
                       const SolvilleIcon(
                         kind: SolvilleIconKind.barnCrate,
                         size: 17,
                       ),
                       const SizedBox(width: 6),
-                      Flexible(
+                      Expanded(
                         child: Text(
                           l10n.marketCounterAndBarn(
                             market.stallCrates.length,
@@ -310,17 +315,53 @@ class MarketAndBarnModal extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (stallFull)
+                        SolvilleBadge(
+                          label:
+                              '${market.stallCrates.length}/${MarketState.maxStallSlots}',
+                          color: const Color(0xFFFFE082),
+                          borderColor: const Color(0xFFE65100),
+                          fontSize: 11,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                        ),
                     ],
-                  ),
-                  if (state.totalBarnCrates > 0)
-                    SolvilleButton(
-                      tone: SolvilleButtonTone.primary,
-                      compact: true,
-                      icon: Icons.local_fire_department_rounded,
-                      label: l10n.marketStockHotGoods,
-                      onPressed: controller.stockAllBoomFromBarn,
-                    ),
-                ],
+                  );
+                  final stockHotBtn = state.totalBarnCrates > 0
+                      ? SolvilleButton(
+                          tone: SolvilleButtonTone.primary,
+                          compact: true,
+                          icon: Icons.local_fire_department_rounded,
+                          label: hotBarnCount > 0
+                              ? '${l10n.marketStockHotGoods} ($hotBarnCount)'
+                              : l10n.marketStockHotGoods,
+                          onPressed: canStockHot
+                              ? controller.stockAllBoomFromBarn
+                              : null,
+                        )
+                      : null;
+
+                  if (stockHotBtn == null) return counterRow;
+                  if (headerConstraints.maxWidth >= 400) {
+                    return Row(
+                      children: <Widget>[
+                        Expanded(child: counterRow),
+                        const SizedBox(width: 8),
+                        stockHotBtn,
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      counterRow,
+                      const SizedBox(height: 6),
+                      Align(alignment: Alignment.centerRight, child: stockHotBtn),
+                    ],
+                  );
+                },
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 2),
@@ -401,6 +442,12 @@ class MarketAndBarnModal extends StatelessWidget {
                               charmBonus: state.charmBonus,
                             ),
                             barnCount: state.barnStock[id] ?? 0,
+                            stallFull: stallFull,
+                            isDailyTarget:
+                                req != null &&
+                                !req.isCompleted &&
+                                req.product == id,
+                            isExpressTarget: express?.product == id,
                           ),
                         ),
                     ],
@@ -420,6 +467,9 @@ class MarketAndBarnModal extends StatelessWidget {
     required MarketTrend trend,
     required int price,
     required int barnCount,
+    required bool stallFull,
+    required bool isDailyTarget,
+    required bool isExpressTarget,
   }) {
     final badgeColor = switch (trend) {
       MarketTrend.boom => const Color(0xFFFFCDD2),
@@ -427,20 +477,25 @@ class MarketAndBarnModal extends StatelessWidget {
       MarketTrend.steady => const Color(0xFFEEEEEE),
       MarketTrend.surplus => const Color(0xFFE1F5FE),
     };
+    final isBoom = trend == MarketTrend.boom;
+    final hasRequest = isDailyTarget || isExpressTarget;
 
     return SolvilleMenuCard(
       radius: 15,
-      highlighted: trend == MarketTrend.boom,
-      color: trend == MarketTrend.boom
+      highlighted: isBoom || hasRequest,
+      color: isBoom
           ? const Color(0xFFFFF8E1)
-          : SolvilleTheme.parchment,
+          : (hasRequest ? const Color(0xFFFFFBF0) : SolvilleTheme.parchment),
+      borderColor: isBoom
+          ? null
+          : (barnCount > 0 ? const Color(0x9943A047) : null),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Row(
         children: <Widget>[
           SolvilleIconMedallion(
             size: 38,
             radius: 11,
-            highlighted: trend == MarketTrend.boom,
+            highlighted: isBoom || hasRequest,
             child: Text(
               SolvilleCatalog.productEmoji(id),
               style: const TextStyle(fontSize: 20),
@@ -451,15 +506,31 @@ class MarketAndBarnModal extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  l10n.productName(id),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: SolvilleTheme.timberDark,
-                    fontSize: 13,
-                  ),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        l10n.productName(id),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: SolvilleTheme.timberDark,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    if (isExpressTarget)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 3),
+                        child: Text('⚡', style: TextStyle(fontSize: 12)),
+                      ),
+                    if (isDailyTarget)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 3),
+                        child: Text('💌', style: TextStyle(fontSize: 12)),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 3),
                 Wrap(
@@ -496,26 +567,37 @@ class MarketAndBarnModal extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          Text(
-            '$price☀️',
-            style: const TextStyle(
-              fontWeight: FontWeight.w900,
-              fontSize: 14,
-              color: SolvilleTheme.timberDark,
-            ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Text(
+                '$price☀️',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                  color: SolvilleTheme.timberDark,
+                ),
+              ),
+              if (barnCount > 0) ...<Widget>[
+                const SizedBox(height: 4),
+                SolvilleButton(
+                  tone: SolvilleButtonTone.emerald,
+                  compact: true,
+                  fontSize: 11.5,
+                  borderRadius: 10,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  label: l10n.marketSellOne,
+                  onPressed: stallFull
+                      ? null
+                      : () => controller.stockStallFromBarn(id),
+                ),
+              ],
+            ],
           ),
-          if (barnCount > 0) ...<Widget>[
-            const SizedBox(width: 6),
-            SolvilleButton(
-              tone: SolvilleButtonTone.emerald,
-              compact: true,
-              fontSize: 12.0,
-              borderRadius: 11,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              label: l10n.marketSellOne,
-              onPressed: () => controller.stockStallFromBarn(id),
-            ),
-          ],
         ],
       ),
     );

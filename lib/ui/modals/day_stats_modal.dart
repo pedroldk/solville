@@ -66,6 +66,23 @@ class DayStatsModal extends StatelessWidget {
                   fontSize: 13.5,
                 ),
               ),
+              const SizedBox(height: 6),
+              Center(
+                child: SolvilleBadge(
+                  label: l10n.weatherLabel(state.weather),
+                  color: state.weather.name == 'gentleRain'
+                      ? const Color(0xFFE1F5FE)
+                      : const Color(0xFFFFF8E1),
+                  borderColor: state.weather.name == 'gentleRain'
+                      ? const Color(0x660288D1)
+                      : const Color(0x78795548),
+                  fontSize: 12,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                ),
+              ),
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -105,43 +122,49 @@ class DayStatsModal extends StatelessWidget {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final twoCol = constraints.maxWidth >= 250;
-                  final tileWidth = twoCol
-                      ? (constraints.maxWidth - 10) / 2
-                      : constraints.maxWidth;
-                  return Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
+                  final piggyTile = _DayStatTile(
+                    emoji: '☀️',
+                    leading: const SolvilleIcon(
+                      kind: SolvilleIconKind.sunCoin,
+                      size: 20,
+                    ),
+                    label: l10n.dayStatsPiggyBankLabel,
+                    value: '☀️ ${state.coins}',
+                    badgeText: l10n.dayStatsTodayPlus(
+                      controller.lastDayCoinsEarned,
+                    ),
+                    backgroundColor: const Color(0xFFFFF8E1),
+                  );
+                  final harvestTile = _DayStatTile(
+                    emoji: '🧺',
+                    leading: const SolvilleIcon(
+                      kind: SolvilleIconKind.barnCrate,
+                      size: 20,
+                    ),
+                    label: l10n.dayStatsHarvestedLabel,
+                    value: '${state.totalCratesHarvested}',
+                    badgeText: '+${controller.lastDayCratesHarvested}',
+                    backgroundColor: const Color(0xFFE8F5E9),
+                  );
+
+                  if (twoCol) {
+                    return IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Expanded(child: piggyTile),
+                          const SizedBox(width: 10),
+                          Expanded(child: harvestTile),
+                        ],
+                      ),
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      SizedBox(
-                        width: tileWidth,
-                        child: _DayStatTile(
-                          emoji: '☀️',
-                          leading: const SolvilleIcon(
-                            kind: SolvilleIconKind.sunCoin,
-                            size: 20,
-                          ),
-                          label: l10n.dayStatsPiggyBankLabel,
-                          value: '☀️ ${state.coins}',
-                          badgeText: l10n.dayStatsTodayPlus(
-                            controller.lastDayCoinsEarned,
-                          ),
-                          backgroundColor: const Color(0xFFFFF8E1),
-                        ),
-                      ),
-                      SizedBox(
-                        width: tileWidth,
-                        child: _DayStatTile(
-                          emoji: '🧺',
-                          leading: const SolvilleIcon(
-                            kind: SolvilleIconKind.barnCrate,
-                            size: 20,
-                          ),
-                          label: l10n.dayStatsHarvestedLabel,
-                          value: '${state.totalCratesHarvested}',
-                          badgeText: '+${controller.lastDayCratesHarvested}',
-                          backgroundColor: const Color(0xFFE8F5E9),
-                        ),
-                      ),
+                      piggyTile,
+                      const SizedBox(height: 10),
+                      harvestTile,
                     ],
                   );
                 },

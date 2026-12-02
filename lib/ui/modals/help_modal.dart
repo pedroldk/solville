@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../l10n/solville_l10n_extensions.dart';
 import '../theme/solville_theme.dart';
 import '../view_models/solville_controller.dart';
 import '../widgets/solville_buttons.dart';
@@ -12,6 +13,63 @@ class HelpAndControlsModal extends StatelessWidget {
   const HelpAndControlsModal({super.key, required this.controller});
 
   final SolvilleController controller;
+
+  Future<void> _confirmStartFresh(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => SolvilleDialogShell(
+        emoji: '🌱',
+        leadingIcon: const SolvilleIcon(
+          kind: SolvilleIconKind.trowel,
+          size: 20,
+        ),
+        title: l10n.helpStartFresh,
+        maxWidth: 380,
+        maxHeight: 280,
+        shrinkWrap: true,
+        footer: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: <Widget>[
+              SolvilleButton(
+                tone: SolvilleButtonTone.cream,
+                compact: true,
+                label: l10n.parentalGateCancel,
+                onPressed: () => Navigator.of(dialogCtx).pop(false),
+              ),
+              const SizedBox(width: 8),
+              SolvilleButton(
+                tone: SolvilleButtonTone.coral,
+                compact: true,
+                icon: Icons.restart_alt_rounded,
+                label: l10n.parentalGateContinue,
+                onPressed: () => Navigator.of(dialogCtx).pop(true),
+              ),
+            ],
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+          child: Text(
+            l10n.helpSec5Title,
+            style: const TextStyle(
+              color: SolvilleTheme.timberDark,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      ),
+    );
+    if (confirmed == true) {
+      await controller.resetNewFarm();
+      if (context.mounted) Navigator.of(context).pop();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +92,7 @@ class HelpAndControlsModal extends StatelessWidget {
       ),
       title: l10n.helpTitle,
       maxWidth: 620,
-      maxHeight: 520,
+      maxHeight: 540,
       shrinkWrap: true,
       footer: Padding(
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
@@ -58,10 +116,7 @@ class HelpAndControlsModal extends StatelessWidget {
               compact: true,
               icon: Icons.restart_alt_rounded,
               label: l10n.helpStartFresh,
-              onPressed: () async {
-                await controller.resetNewFarm();
-                if (context.mounted) Navigator.of(context).pop();
-              },
+              onPressed: () => _confirmStartFresh(context, l10n),
             ),
             SolvilleButton(
               tone: SolvilleButtonTone.emerald,
@@ -84,31 +139,29 @@ class HelpAndControlsModal extends StatelessWidget {
           SolvilleMenuCard(
             color: const Color(0xFFFFF8E1),
             radius: 16,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                for (var i = 0; i < steps.length; i++) ...<Widget>[
-                  SolvilleMenuCard(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                Widget buildStepCard(int idx) {
+                  return SolvilleMenuCard(
                     color: SolvilleTheme.parchment,
                     radius: 12,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
+                      horizontal: 8,
                       vertical: 7,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         SolvilleIconMedallion(
-                          size: 32,
-                          child: SolvilleIcon(kind: steps[i].$1, size: 18),
+                          size: 30,
+                          child: SolvilleIcon(kind: steps[idx].$1, size: 17),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          steps[i].$2,
+                          steps[idx].$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: SolvilleTheme.timberDark,
                             fontWeight: FontWeight.w800,
@@ -117,18 +170,52 @@ class HelpAndControlsModal extends StatelessWidget {
                         ),
                       ],
                     ),
-                  ),
-                  if (i < steps.length - 1)
-                    const Text(
-                      '➜',
-                      style: TextStyle(
-                        color: Color(0xFFE65100),
-                        fontWeight: FontWeight.w900,
-                        fontSize: 16,
-                      ),
+                  );
+                }
+
+                const arrow = Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    '➜',
+                    style: TextStyle(
+                      color: Color(0xFFE65100),
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
                     ),
-                ],
-              ],
+                  ),
+                );
+
+                if (constraints.maxWidth >= 340) {
+                  return Row(
+                    children: <Widget>[
+                      for (var i = 0; i < steps.length; i++) ...<Widget>[
+                        Expanded(child: buildStepCard(i)),
+                        if (i < steps.length - 1) arrow,
+                      ],
+                    ],
+                  );
+                }
+
+                return Column(
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(child: buildStepCard(0)),
+                        arrow,
+                        Expanded(child: buildStepCard(1)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: <Widget>[
+                        Expanded(child: buildStepCard(2)),
+                        arrow,
+                        Expanded(child: buildStepCard(3)),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
 
@@ -188,6 +275,102 @@ class HelpAndControlsModal extends StatelessWidget {
                 ),
             ],
           ),
+
+          const SizedBox(height: 12),
+          _FieldGuideExpander(l10n: l10n, isMobile: isMobile),
+        ],
+      ),
+    );
+  }
+}
+
+class _FieldGuideExpander extends StatefulWidget {
+  const _FieldGuideExpander({required this.l10n, required this.isMobile});
+
+  final AppLocalizations l10n;
+  final bool isMobile;
+
+  @override
+  State<_FieldGuideExpander> createState() => _FieldGuideExpanderState();
+}
+
+class _FieldGuideExpanderState extends State<_FieldGuideExpander> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    final sections = <(String, String)>[
+      (l10n.helpSec1Title, l10n.helpSec1Body),
+      (l10n.helpSec2Title, l10n.helpSec2Body),
+      (l10n.helpSec3Title, l10n.helpSec3Body),
+      (l10n.helpSec4Title, l10n.helpSec4Body),
+      (l10n.helpSec5Title, l10n.helpSec5Body),
+      (
+        l10n.helpSec6Title,
+        l10n.adaptiveHelpControlsBody(isMobile: widget.isMobile),
+      ),
+    ];
+
+    return SolvilleMenuCard(
+      color: SolvilleTheme.warmCream,
+      radius: 14,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Row(
+              children: <Widget>[
+                const Text('📖', style: TextStyle(fontSize: 16)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.helpSec1Title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: SolvilleTheme.timberDark,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+                Icon(
+                  _expanded
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  color: SolvilleTheme.timberDark,
+                ),
+              ],
+            ),
+          ),
+          if (_expanded) ...<Widget>[
+            const Divider(height: 14),
+            for (var i = 0; i < sections.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(height: 8),
+              Text(
+                sections[i].$1,
+                style: const TextStyle(
+                  color: SolvilleTheme.timberDark,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 12.5,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                sections[i].$2,
+                style: TextStyle(
+                  color: SolvilleTheme.timberDark.withValues(alpha: 0.85),
+                  fontWeight: FontWeight.w600,
+                  fontSize: 11.8,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );

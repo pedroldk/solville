@@ -95,13 +95,15 @@ class HomesteadAndAudioModal extends StatelessWidget {
                     const SizedBox(height: 12),
                     Row(
                       children: <Widget>[
-                        const Icon(
-                          Icons.music_note_rounded,
+                        Icon(
+                          controller.bgmTrack == BgmTrack.off || pctVol == 0
+                              ? Icons.volume_off_rounded
+                              : Icons.music_note_rounded,
                           size: 18,
                           color: SolvilleTheme.timberDark,
                         ),
                         const SizedBox(width: 6),
-                        Flexible(
+                        Expanded(
                           child: Text(
                             l10n.homesteadAmbienceVolume,
                             maxLines: 1,
@@ -113,28 +115,32 @@ class HomesteadAndAudioModal extends StatelessWidget {
                             ),
                           ),
                         ),
-                        Expanded(
-                          child: Slider(
-                            value: controller.bgmVolume,
-                            min: 0.0,
-                            max: 1.0,
-                            activeColor: SolvilleTheme.terracotta,
-                            onChanged: controller.setBgmVolume,
+                        const SizedBox(width: 8),
+                        SolvilleBadge(
+                          label: '$pctVol%',
+                          color: SolvilleTheme.parchment,
+                          fontSize: 12,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
                           ),
-                        ),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minWidth: 42),
-                          child: Text(
-                            '$pctVol%',
-                            textAlign: TextAlign.end,
-                            style: const TextStyle(
-                              color: SolvilleTheme.timberDark,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12.5,
-                            ),
-                          ),
+                          borderRadius: 9,
                         ),
                       ],
+                    ),
+                    SliderTheme(
+                      data: Theme.of(context).sliderTheme.copyWith(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                      ),
+                      child: Slider(
+                        value: controller.bgmVolume,
+                        min: 0.0,
+                        max: 1.0,
+                        activeColor: controller.bgmTrack == BgmTrack.off
+                            ? SolvilleTheme.timberBorder
+                            : SolvilleTheme.terracotta,
+                        onChanged: controller.setBgmVolume,
+                      ),
                     ),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
@@ -210,16 +216,33 @@ class HomesteadAndAudioModal extends StatelessWidget {
                     const SizedBox(height: 12),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: SolvilleButton(
-                        tone: SolvilleButtonTone.emerald,
-                        icon: Icons.save_rounded,
-                        label: l10n.homesteadSaveFarm,
-                        onPressed: () async {
-                          await controller.saveNow();
-                          if (context.mounted) {
-                            Navigator.of(context).pop();
-                          }
-                        },
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.end,
+                        children: <Widget>[
+                          SolvilleButton(
+                            tone: SolvilleButtonTone.amber,
+                            compact: true,
+                            label: l10n.homesteadRestNextMorning,
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              controller.restToNextMorning();
+                            },
+                          ),
+                          SolvilleButton(
+                            tone: SolvilleButtonTone.emerald,
+                            compact: true,
+                            icon: Icons.save_rounded,
+                            label: l10n.homesteadSaveFarm,
+                            onPressed: () async {
+                              await controller.saveNow();
+                              if (context.mounted) {
+                                Navigator.of(context).pop();
+                              }
+                            },
+                          ),
+                        ],
                       ),
                     ),
                   ],

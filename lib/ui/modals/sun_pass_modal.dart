@@ -125,9 +125,26 @@ class SunPassModal extends StatelessWidget {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: <Widget>[
-                                      Text(
-                                        icons,
-                                        style: const TextStyle(fontSize: 15),
+                                      Row(
+                                        children: <Widget>[
+                                          Expanded(
+                                            child: Text(
+                                              icons,
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                              ),
+                                            ),
+                                          ),
+                                          if (isActive)
+                                            const Text(
+                                              '✓',
+                                              style: TextStyle(
+                                                color: Color(0xFF2E7D32),
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
@@ -163,6 +180,16 @@ class SunPassModal extends StatelessWidget {
                     tone: ent.isPermanentSupporter
                         ? SolvilleButtonTone.emerald
                         : SolvilleButtonTone.amber,
+                    leading: busy
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: SolvilleTheme.timberDark,
+                            ),
+                          )
+                        : null,
                     label: ent.isPermanentSupporter
                         ? l10n.sunPassOwnedCheck
                         : l10n.sunPassBuyOnceBtn,
@@ -183,7 +210,17 @@ class SunPassModal extends StatelessWidget {
                   child: SolvilleButton(
                     tone: SolvilleButtonTone.cream,
                     compact: true,
-                    icon: Icons.restore_rounded,
+                    icon: busy ? null : Icons.restore_rounded,
+                    leading: busy
+                        ? const SizedBox(
+                            width: 13,
+                            height: 13,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: SolvilleTheme.timberDark,
+                            ),
+                          )
+                        : null,
                     label: l10n.sunPassRestorePurchases,
                     onPressed: busy
                         ? null
@@ -261,7 +298,7 @@ class _ParentalGateDialogState extends State<_ParentalGateDialog> {
       leadingIcon: const SolvilleIcon(kind: SolvilleIconKind.padlock, size: 22),
       title: l10n.parentalGateTitle,
       maxWidth: 420,
-      maxHeight: 360,
+      maxHeight: 400,
       shrinkWrap: true,
       footer: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -311,6 +348,11 @@ class _ParentalGateDialogState extends State<_ParentalGateDialog> {
                 FilteringTextInputFormatter.digitsOnly,
               ],
               autofocus: true,
+              onChanged: (_) {
+                if (_showError) {
+                  setState(() => _showError = false);
+                }
+              },
               onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
                 hintText: l10n.parentalGateHint,

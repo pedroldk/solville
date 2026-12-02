@@ -18,6 +18,25 @@ import '../../domain/models/tile_state.dart';
 import '../../domain/simulation/farm_simulation_engine.dart';
 import '../../l10n/solville_l10n_extensions.dart';
 
+enum _HapticKind { selection, light, medium }
+
+typedef _HudSignature = ({
+  int coins,
+  int waterCharges,
+  int carriedCrates,
+  int barnCrates,
+  int stallCrates,
+  int day,
+  WeatherType weather,
+  int readyHarvests,
+  int thirstyPlots,
+  int claimedQuests,
+  int unlockedTrophies,
+  int onboardingStep,
+  int dailyDelivered,
+  bool dailyCompleted,
+});
+
 /// Central MVVM controller coordinating the Flame isometric world, Flutter HUD
 /// overlays, persistence, soothing background ambience, achievements, and
 /// cozy monetization (Sun Pass).
@@ -137,6 +156,9 @@ class SolvilleController extends ChangeNotifier {
   double _hudRefreshAccumulator = 0.0;
   double _autoSaveAccumulator = 0.0;
   double _steamCallbackAccumulator = 0.0;
+  int _lastHapticMs = -1000;
+  _HapticKind _lastHapticKind = _HapticKind.selection;
+  _HudSignature? _lastHudSignature;
 
   int _dayStartLifetimeCoins = 0;
   int _dayStartCratesHarvested = 0;
@@ -203,7 +225,7 @@ class SolvilleController extends ChangeNotifier {
       }
     }
     _syncDayStartBaselines();
-    notifyListeners();
+    _notifyHud();
   }
 
   void _syncDayStartBaselines() {
@@ -241,12 +263,13 @@ class SolvilleController extends ChangeNotifier {
 
   /// Called every frame by `SolvilleGame.update(dt)`.
   void advanceFrame(double dt) {
+    var shouldNotify = false;
     if (_toastTimer > 0.0) {
       _toastTimer -= dt;
       if (_toastTimer <= 0.0 && (_toastMessage != null || _toast != null)) {
         _toastMessage = null;
         _toast = null;
-        notifyListeners();
+        shouldNotify = true;
       }
     }
 
@@ -256,7 +279,12 @@ class SolvilleController extends ChangeNotifier {
       _achievements.pumpCallbacks();
     }
 
-    if (_isPaused) return;
+    if (_isPaused) {
+      if (shouldNotify) {
+        _notifyHud();
+      }
+      return;
+    }
 
     final result = _engine.tick(
       _state,
@@ -268,9 +296,25 @@ class SolvilleController extends ChangeNotifier {
     _dispatchEvents(result.events);
 
     _hudRefreshAccumulator += dt;
-    if (hasEvents || _hudRefreshAccumulator >= 0.20) {
+    if (hasEvents) {
       _hudRefreshAccumulator = 0.0;
-      notifyListeners();
+      shouldNotify = true;
+    } else if (_hudRefreshAccumulator >= 0.20) {
+      _hudRefreshAccumulator = 0.0;
+      final hasLiveHudTimer =
+          _inspectedTile != null ||
+          _state.actionQueue.isNotEmpty ||
+          _state.farmer.workTimer > 0.0 ||
+          _state.comboStreak > 0 ||
+          _state.market.expressOrder != null ||
+          _state.market.isRushActive;
+      if (hasLiveHudTimer || _computeHudSignature() != _lastHudSignature) {
+        shouldNotify = true;
+      }
+    }
+
+    if (shouldNotify) {
+      _notifyHud();
     }
 
     _autoSaveAccumulator += dt;
@@ -367,7 +411,83 @@ class SolvilleController extends ChangeNotifier {
       toggleKettleRecipe(pos);
       return;
     }
+    if (result.state.actionQueue.length > prevQueueLen) {
+      final added = result.state.actionQueue.last;
+      if (_warnIfActionNeedsCoins(added, tile)) {
+        _triggerHaptic(_HapticKind.selection);
+        _notifyHud();
+        return;
+      }
+    }
     _applyStep(result, haptic: result.state.actionQueue.length > prevQueueLen);
+  }
+
+  bool _warnIfActionNeedsCoins(QueuedAction added, TileState tile) {
+    switch (added.kind) {
+      case ActionKind.placeBuild:
+        final item = added.buildItem ?? _state.selectedBuildItem;
+        final def = SolvilleCatalog.buildItems[item];
+        if (def != null && _state.coins < def.cost) {
+          _showToast(
+            'Need ${def.cost}☀️ for ${def.name}!',
+            toast: SolvilleToast(
+              SolvilleToastKind.needCoinsForBuild,
+              buildItem: item,
+              cost: def.cost,
+            ),
+          );
+          return true;
+        }
+      case ActionKind.compost:
+        if (_state.coins < SolvilleCatalog.compostCost) {
+          _showToast(
+            'Need ${SolvilleCatalog.compostCost}☀️ for Rich Compost!',
+            toast: const SolvilleToast(
+              SolvilleToastKind.needCoinsForCompost,
+              cost: SolvilleCatalog.compostCost,
+            ),
+          );
+          return true;
+        }
+      case ActionKind.tendAnimal:
+        final animal = tile.animal;
+        final def = animal != null
+            ? SolvilleCatalog.animals[animal.type]
+            : null;
+        if (def != null && _state.coins < def.tendCost) {
+          _showToast(
+            'Need ${def.tendCost}☀️ for animal feed!',
+            toast: SolvilleToast(
+              SolvilleToastKind.needCoinsForFeed,
+              cost: def.tendCost,
+            ),
+          );
+          return true;
+        }
+      case ActionKind.plant:
+        final seed = added.seedId ?? _state.selectedSeed;
+        final def = SolvilleCatalog.crops[seed];
+        final isUnlocked = _state.unlockedSeeds.contains(seed);
+        final hasTrial = (_state.trialSeeds[seed] ?? 0) > 0;
+        if (def != null &&
+            tile.ground != GroundType.weeds &&
+            isUnlocked &&
+            !hasTrial &&
+            _state.coins < def.seedCost) {
+          _showToast(
+            'Need ${def.seedCost}☀️ for ${def.name} seeds!',
+            toast: SolvilleToast(
+              SolvilleToastKind.needCoinsForSeed,
+              product: seed,
+              cost: def.seedCost,
+            ),
+          );
+          return true;
+        }
+      default:
+        break;
+    }
+    return false;
   }
 
   /// Opens the Market & Barn modal (e.g. from the stall's on-canvas signpost).
@@ -607,28 +727,64 @@ class SolvilleController extends ChangeNotifier {
   void setPricingStance(PricingStance stance) => _applyState(
     _engine.setPricingStance(_state, stance),
     gestureAudio: false,
+    haptic: true,
     save: true,
   );
 
-  void stockStallFromBarn(ProductId product) => _applyStep(
-    _engine.moveBarnCrateToStall(_state, product),
-    gestureAudio: false,
-    save: true,
-  );
+  void stockStallFromBarn(ProductId product) {
+    final prevStallLen = _state.market.stallCrates.length;
+    final res = _engine.moveBarnCrateToStall(_state, product);
+    final moved = res.state.market.stallCrates.length > prevStallLen;
+    _applyStep(
+      res,
+      gestureAudio: false,
+      haptic: moved,
+      hapticKind: _HapticKind.light,
+      save: moved,
+    );
+  }
 
   void stockAllBoomFromBarn() {
-    for (final entry in _state.barnStock.entries.toList()) {
-      final trend = _state.market.trendFor(entry.key);
-      if (trend == MarketTrend.boom || trend == MarketTrend.high) {
-        for (var i = 0; i < entry.value; i++) {
-          final res = _engine.moveBarnCrateToStall(_state, entry.key);
-          _state = res.state;
-          _dispatchEvents(res.events);
+    final hotEntries =
+        _state.barnStock.entries
+            .where((e) {
+              if (e.value <= 0) return false;
+              final t = _state.market.trendFor(e.key);
+              return t == MarketTrend.boom || t == MarketTrend.high;
+            })
+            .toList()
+          ..sort((a, b) {
+            final ta = _state.market.trendFor(a.key) == MarketTrend.boom
+                ? 0
+                : 1;
+            final tb = _state.market.trendFor(b.key) == MarketTrend.boom
+                ? 0
+                : 1;
+            return ta.compareTo(tb);
+          });
+
+    var moved = 0;
+    for (final entry in hotEntries) {
+      for (var i = 0; i < entry.value; i++) {
+        final prevLen = _state.market.stallCrates.length;
+        final res = _engine.moveBarnCrateToStall(_state, entry.key);
+        _state = res.state;
+        _dispatchEvents(res.events);
+        if (_state.market.stallCrates.length == prevLen) {
+          // Stall reached max capacity; avoid spamming stallFull events.
+          break;
         }
+        moved++;
+      }
+      if (_state.market.stallCrates.length >= MarketState.maxStallSlots) {
+        break;
       }
     }
-    unawaited(_saveRepo.saveGame(_state));
-    notifyListeners();
+    if (moved > 0) {
+      _triggerHaptic(_HapticKind.light);
+      unawaited(_saveRepo.saveGame(_state));
+    }
+    _notifyHud();
   }
 
   void unlockSeedLicense(ProductId cropId) {
@@ -908,27 +1064,29 @@ class SolvilleController extends ChangeNotifier {
     GameState nextState, {
     bool gestureAudio = true,
     bool haptic = false,
+    _HapticKind hapticKind = _HapticKind.selection,
     bool save = false,
   }) {
     if (gestureAudio) notifyUserGestureForAudio();
     _state = nextState;
-    if (haptic) _triggerGentleHaptic();
+    if (haptic) _triggerHaptic(hapticKind);
     if (save) unawaited(_saveRepo.saveGame(_state));
-    notifyListeners();
+    _notifyHud();
   }
 
   void _applyStep(
     SimulationStepResult result, {
     bool gestureAudio = true,
     bool haptic = false,
+    _HapticKind hapticKind = _HapticKind.selection,
     bool save = false,
   }) {
     if (gestureAudio) notifyUserGestureForAudio();
     _state = result.state;
-    _dispatchEvents(result.events);
-    if (haptic) _triggerGentleHaptic();
+    final eventHaptic = _dispatchEvents(result.events);
+    if (haptic && eventHaptic == null) _triggerHaptic(hapticKind);
     if (save) unawaited(_saveRepo.saveGame(_state));
-    notifyListeners();
+    _notifyHud();
   }
 
   static const Set<SolvilleToastKind> _routineVisualOnlyToasts =
@@ -948,13 +1106,45 @@ class SolvilleController extends ChangeNotifier {
         SolvilleToastKind.newDay,
       };
 
-  void _dispatchEvents(List<SimEvent> events) {
+  _HapticKind? _hapticForEvent(SimEventType type) {
+    return switch (type) {
+      SimEventType.harvest ||
+      SimEventType.goldenHarvest ||
+      SimEventType.shopPurchase ||
+      SimEventType.trophyUnlocked ||
+      SimEventType.questCompleted ||
+      SimEventType.expressOrderFulfilled ||
+      SimEventType.landmarkDiscovered => _HapticKind.medium,
+      SimEventType.dig ||
+      SimEventType.plant ||
+      SimEventType.water ||
+      SimEventType.refill ||
+      SimEventType.compost ||
+      SimEventType.weedTreasure ||
+      SimEventType.butterflyBoop ||
+      SimEventType.coinsEarned ||
+      SimEventType.kettleRecipeChanged => _HapticKind.light,
+      SimEventType.sprinklerPulse ||
+      SimEventType.villageRushStarted ||
+      SimEventType.newDay ||
+      SimEventType.statusHint => null,
+    };
+  }
+
+  _HapticKind? _dispatchEvents(List<SimEvent> events) {
+    _HapticKind? bestHaptic;
     for (final event in events) {
       onVisualSimEvent?.call(event);
       if (event.type == SimEventType.harvest && event.amount >= 2) {
         unawaited(_sound.playHarvestCombo(event.amount));
       } else {
         unawaited(_sound.playForEvent(event.type));
+      }
+
+      final eventHaptic = _hapticForEvent(event.type);
+      if (eventHaptic != null &&
+          (bestHaptic == null || eventHaptic.index > bestHaptic.index)) {
+        bestHaptic = eventHaptic;
       }
 
       if (event.type == SimEventType.trophyUnlocked && event.trophyId != null) {
@@ -990,6 +1180,10 @@ class SolvilleController extends ChangeNotifier {
         _showToast(event.message!, toast: event.toast);
       }
     }
+    if (bestHaptic != null) {
+      _triggerHaptic(bestHaptic);
+    }
+    return bestHaptic;
   }
 
   void _showToast(String message, {SolvilleToast? toast}) {
@@ -998,11 +1192,53 @@ class SolvilleController extends ChangeNotifier {
     _toastTimer = 4.2;
   }
 
-  void _triggerGentleHaptic() {
-    if (!kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS)) {
-      HapticFeedback.selectionClick();
+  _HudSignature _computeHudSignature() {
+    final req = _state.market.dailyRequest;
+    return (
+      coins: _state.coins,
+      waterCharges: _state.farmer.waterCharges,
+      carriedCrates: _state.farmer.carriedCrates.length,
+      barnCrates: _state.totalBarnCrates,
+      stallCrates: _state.market.stallCrates.length,
+      day: _state.day,
+      weather: _state.weather,
+      readyHarvests: _state.readyHarvestCount,
+      thirstyPlots: _state.thirstyPlotCount,
+      claimedQuests: _state.claimedQuestsCount,
+      unlockedTrophies: _state.unlockedTrophies.length,
+      onboardingStep: _state.onboardingStep,
+      dailyDelivered: req?.deliveredCount ?? 0,
+      dailyCompleted: req?.isCompleted ?? false,
+    );
+  }
+
+  void _notifyHud() {
+    _lastHudSignature = _computeHudSignature();
+    notifyListeners();
+  }
+
+  void _triggerGentleHaptic() => _triggerHaptic(_HapticKind.selection);
+
+  void _triggerHaptic(_HapticKind kind) {
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      return;
+    }
+    final nowMs = _clock().millisecondsSinceEpoch;
+    final elapsedMs = nowMs - _lastHapticMs;
+    if (elapsedMs >= 0 && elapsedMs < 45 && kind.index <= _lastHapticKind.index) {
+      return;
+    }
+    _lastHapticMs = nowMs;
+    _lastHapticKind = kind;
+    switch (kind) {
+      case _HapticKind.selection:
+        unawaited(HapticFeedback.selectionClick());
+      case _HapticKind.light:
+        unawaited(HapticFeedback.lightImpact());
+      case _HapticKind.medium:
+        unawaited(HapticFeedback.mediumImpact());
     }
   }
 
