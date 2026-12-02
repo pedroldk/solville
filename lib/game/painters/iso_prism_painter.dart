@@ -33,9 +33,8 @@ class IsoPrismPainter {
   final Path _waterfallPath = Path();
   final Path _bracketPath = Path();
 
-  final Paint _tileBlitPaint = Paint()..filterQuality = FilterQuality.medium;
-  final Paint _soilBlendPaint = Paint()..filterQuality = FilterQuality.medium;
-  final Paint _overlayBlitPaint = Paint()..filterQuality = FilterQuality.medium;
+  final Paint _tileBlitPaint = Paint()..filterQuality = FilterQuality.low;
+  final Paint _overlayBlitPaint = Paint()..filterQuality = FilterQuality.low;
   final Paint _shadowBlitPaint = Paint()..filterQuality = FilterQuality.low;
   final Paint _bevelPaint = Paint();
   final Paint _cliffDetailPaint = Paint();
@@ -267,6 +266,495 @@ class IsoPrismPainter {
     if (cornerY >= gridSize) return 64.0;
     final t = cornerY / gridSize;
     return 36.0 + t * 25.0 + math.cos(cornerY * 2.05 + 0.7) * 5.0;
+  }
+
+  /// Records all static terrain geometry (drop shadow, sculpted cliff faces,
+  /// inner bevels, non-water tile tops, soil borders, stone bridges, rim fence)
+  /// into [canvas] for `ui.Picture` caching.
+  void drawStaticIslandTerrain(
+    Canvas canvas, {
+    required int gridSize,
+    required List<TileState> tiles,
+    required List<GridPos> gridPositions,
+    required double dayProgress,
+  }) {
+    _cache.ensureBuilt();
+    _ensureCliffShaders();
+
+    drawIslandDropShadow(canvas, gridSize, dayProgress);
+
+    final hw = iso.tileWidth * 0.5;
+    final hh = iso.tileHeight * 0.5;
+    final maxSum = (gridSize - 1) * 2;
+    for (var sum = 0; sum <= maxSum; sum++) {
+      final minX = math.max(0, sum - (gridSize - 1));
+      final maxX = math.min(gridSize - 1, sum);
+      for (var x = minX; x <= maxX; x++) {
+        final y = sum - x;
+        final idx = y * gridSize + x;
+        final pos = gridPositions[idx];
+        final tile = tiles[idx];
+
+        final center = iso.tileCenterToWorld(pos);
+        final cx = center.x;
+        final cy = center.y;
+        final topX = cx;
+        final topY = cy - hh;
+        final rightX = cx + hw;
+        final rightY = cy;
+        final bottomX = cx;
+        final bottomY = cy + hh;
+        final leftX = cx - hw;
+        final leftY = cy;
+
+        if (pos.y == gridSize - 1) {
+          final d0 = _leftCliffDepthAtCorner(pos.x, gridSize);
+          final d1 = _leftCliffDepthAtCorner(pos.x + 1, gridSize);
+          _drawSculptedLeftCliff(
+            canvas,
+            cx: cx,
+            cy: cy,
+            leftX: leftX,
+            leftY: leftY,
+            bottomX: bottomX,
+            bottomY: bottomY,
+            d0: d0,
+            d1: d1,
+            pos: pos,
+            tile: tile,
+            animTime: 0.0,
+            includeWaterfall: false,
+          );
+        } else {
+          const innerDepth = 12.0;
+          _leftFacePath
+            ..reset()
+            ..moveTo(leftX, leftY)
+            ..lineTo(bottomX, bottomY)
+            ..lineTo(bottomX, bottomY + innerDepth)
+            ..lineTo(leftX, leftY + innerDepth)
+            ..close();
+          _bevelPaint
+            ..shader = null
+            ..color = _innerLeftBevelColor(tile.ground);
+          canvas.drawPath(_leftFacePath, _bevelPaint);
+        }
+
+        if (pos.x == gridSize - 1) {
+          final d0 = _rightCliffDepthAtCorner(pos.y, gridSize);
+          final d1 = _rightCliffDepthAtCorner(pos.y + 1, gridSize);
+          _drawSculptedRightCliff(
+            canvas,
+            cx: cx,
+            cy: cy,
+            bottomX: bottomX,
+            bottomY: bottomY,
+            rightX: rightX,
+            rightY: rightY,
+            d0: d0,
+            d1: d1,
+            pos: pos,
+            tile: tile,
+            animTime: 0.0,
+          );
+        } else {
+          const innerDepth = 12.0;
+          _rightFacePath
+            ..reset()
+            ..moveTo(bottomX, bottomY)
+            ..lineTo(rightX, rightY)
+            ..lineTo(rightX, rightY + innerDepth)
+            ..lineTo(bottomX, bottomY + innerDepth)
+            ..close();
+          _bevelPaint
+            ..shader = null
+            ..color = _innerRightBevelColor(tile.ground);
+          canvas.drawPath(_rightFacePath, _bevelPaint);
+        }
+
+        if (tile.landmark != LandmarkKind.oasisFountain) {
+          _blitTileSurface(canvas, cx, cy, pos, tile, 0.0);
+
+          if (tile.ground == GroundType.grass) {
+            final wave = math.sin(pos.x * 0.55 + pos.y * 0.42);
+            if (wave.abs() > 0.14) {
+              _bevelPaint
+                ..shader = null
+                ..color = wave > 0
+                    ? Color.fromRGBO(255, 245, 157, wave * 0.036)
+                    : Color.fromRGBO(27, 94, 32, (-wave) * 0.028);
+              canvas.drawOval(
+                Rect.fromCenter(center: Offset(cx, cy), width: 78, height: 39),
+                _bevelPaint,
+              );
+            }
+          } else if (tile.ground == GroundType.stonePath) {
+            _drawStonePathBridges(
+              canvas,
+              pos: pos,
+              tiles: tiles,
+              gridSize: gridSize,
+              rightX: rightX,
+              rightY: rightY,
+              bottomX: bottomX,
+              bottomY: bottomY,
+              leftX: leftX,
+              leftY: leftY,
+            );
+          }
+        }
+
+        if (tile.ground == GroundType.soil) {
+          _drawAutoTiledSoilBorders(
+            canvas,
+            pos: pos,
+            tiles: tiles,
+            gridSize: gridSize,
+            topX: topX,
+            topY: topY,
+            rightX: rightX,
+            rightY: rightY,
+            bottomX: bottomX,
+            bottomY: bottomY,
+            leftX: leftX,
+            leftY: leftY,
+          );
+        }
+
+        if (pos.x == 0 && pos.y > 0 && tile.structure == StructureType.none) {
+          _drawNorthwestRimFence(
+            canvas,
+            leftX,
+            leftY,
+            topX,
+            topY,
+            pos,
+            dayProgress,
+          );
+        } else if (pos.x == 0 && pos.y == 0) {
+          _drawLaneWelcomePost(canvas, leftX, leftY, dayProgress);
+        }
+
+        if ((pos.x == 0 && pos.y == gridSize - 1) ||
+            (pos.x == gridSize - 1 && pos.y == gridSize - 1) ||
+            (pos.x == gridSize - 1 && pos.y == 0)) {
+          _drawIslandCornerFoliage(
+            canvas,
+            pos: pos,
+            gridSize: gridSize,
+            leftX: leftX,
+            leftY: leftY,
+            bottomX: bottomX,
+            bottomY: bottomY,
+            rightX: rightX,
+            rightY: rightY,
+            animTime: 0.0,
+            dayProgress: dayProgress,
+            includeFloatingPebbles: false,
+          );
+        }
+      }
+    }
+  }
+
+  /// Draws only dynamic per-frame terrain overlays on top of the cached static
+  /// terrain `ui.Picture`: oasis water & caustics, animated cliff spring
+  /// waterfall, swaying foliage/soil glints, popping tiles, sprinkler coverage,
+  /// and inspected/hovered tile highlights.
+  void drawDynamicTerrainOverlays(
+    Canvas canvas, {
+    required GameState state,
+    required List<GridPos> gridPositions,
+    required int sumStart,
+    required int sumEnd,
+    required double minVisX,
+    required double maxVisX,
+    required double animTime,
+    required GridPos? hovered,
+    required GridPos? inspected,
+    required bool hoverValid,
+    required int previewRadius,
+    required Map<GridPos, double> tilePopTimes,
+    required double popDuration,
+  }) {
+    _cache.ensureBuilt();
+    _ensureCliffShaders();
+
+    final size = state.gridSize;
+    final tiles = state.tiles;
+    final hw = iso.tileWidth * 0.5;
+    final hh = iso.tileHeight * 0.5;
+
+    // 1. Actively popping tiles (dig / plant / water / compost / harvest bounce)
+    if (tilePopTimes.isNotEmpty) {
+      for (final entry in tilePopTimes.entries) {
+        final pos = entry.key;
+        if (!state.inBounds(pos)) continue;
+        final tile = tiles[pos.y * size + pos.x];
+        if (tile.landmark == LandmarkKind.oasisFountain) continue;
+        final center = iso.tileCenterToWorld(pos);
+        if (center.x < minVisX || center.x > maxVisX) continue;
+        final popScale =
+            1.0 + math.sin((entry.value / popDuration) * math.pi) * 0.14;
+        canvas.save();
+        canvas.translate(center.x, center.y);
+        canvas.scale(popScale, popScale);
+        _blitTileSurface(canvas, 0.0, 0.0, pos, tile, animTime);
+        canvas.restore();
+      }
+    }
+
+    // 2. Visible dynamic water, waterfall, shimmering soil, swaying weeds/grass, pebbles
+    for (var sum = sumStart; sum <= sumEnd; sum++) {
+      final minXBound = math.max(0, sum - (size - 1));
+      final maxXBound = math.min(size - 1, sum);
+      final xStart = math.max(
+        minXBound,
+        ((minVisX / hw + sum) * 0.5).floor(),
+      );
+      final xEnd = math.min(
+        maxXBound,
+        ((maxVisX / hw + sum) * 0.5).ceil(),
+      );
+      for (var x = xStart; x <= xEnd; x++) {
+        final y = sum - x;
+        final idx = y * size + x;
+        final tile = tiles[idx];
+        final pos = gridPositions[idx];
+
+        final isOasis = tile.landmark == LandmarkKind.oasisFountain;
+        final isWell = tile.structure == StructureType.well;
+        final isWaterfall = x == 2 && y == size - 1;
+        final isSouthTip = x == size - 1 && y == size - 1;
+        final hasSoilFx =
+            tile.ground == GroundType.soil &&
+            (tile.moisture > 0.45 || tile.fertilized);
+        final isWeeds = tile.ground == GroundType.weeds;
+        final hasGrassAccent =
+            tile.ground == GroundType.grass &&
+            !isOasis &&
+            (x * 7 + y * 13) % 3 == 0;
+
+        if (!isOasis &&
+            !isWell &&
+            !isWaterfall &&
+            !isSouthTip &&
+            !hasSoilFx &&
+            !isWeeds &&
+            !hasGrassAccent) {
+          continue;
+        }
+
+        final center = iso.tileCenterToWorld(pos);
+        final cx = center.x;
+        final cy = center.y;
+
+        if (isOasis) {
+          _blitTileSurface(canvas, cx, cy, pos, tile, animTime);
+          _drawAnimatedWaterCaustics(canvas, cx, cy, hw, hh, animTime);
+        } else if (isWell) {
+          _drawWellWaterShimmer(canvas, cx, cy, animTime);
+        }
+
+        if (hasSoilFx) {
+          _drawDynamicSoilDetails(canvas, cx, cy, pos, tile, animTime);
+        } else if (isWeeds) {
+          _drawDynamicWeedDetails(canvas, cx, cy, pos, animTime);
+        } else if (hasGrassAccent) {
+          _drawDynamicGrassAccent(canvas, cx, cy, pos, animTime);
+        }
+
+        if (isWaterfall) {
+          _drawCliffWaterfallOverlay(
+            canvas,
+            cx: cx,
+            cy: cy,
+            leftX: cx - hw,
+            leftY: cy,
+            bottomX: cx,
+            bottomY: cy + hh,
+            pos: pos,
+            tile: tile,
+            gridSize: size,
+            animTime: animTime,
+          );
+        }
+
+        if (isSouthTip) {
+          _drawFloatingCliffPebbles(canvas, cx, cy + hh, animTime);
+        }
+      }
+    }
+
+    // 3. Sprinkler coverage preview around hovered tile
+    if (hovered != null && previewRadius > 0) {
+      for (var dy = -previewRadius; dy <= previewRadius; dy++) {
+        final py = hovered.y + dy;
+        if (py < 0 || py >= size) continue;
+        for (var dx = -previewRadius; dx <= previewRadius; dx++) {
+          final px = hovered.x + dx;
+          if (px < 0 || px >= size) continue;
+          final c = iso.tileCenterToWorld(gridPositions[py * size + px]);
+          _setTopFacePath(c.x, c.y, hw, hh);
+          canvas.drawPath(_topFacePath, _sprinklerFillPaint);
+          final pulse = 0.65 + 0.35 * math.sin(animTime * 4.5);
+          _sprinklerStrokePaint.color = Color.fromRGBO(
+            2,
+            136,
+            209,
+            0.72 * pulse,
+          );
+          canvas.drawPath(_topFacePath, _sprinklerStrokePaint);
+        }
+      }
+    }
+
+    // 4. Inspected tile highlight
+    if (inspected != null &&
+        inspected != hovered &&
+        state.inBounds(inspected)) {
+      final c = iso.tileCenterToWorld(inspected);
+      _drawInspectedHighlight(canvas, c.x, c.y, hw, hh, animTime);
+    }
+
+    // 5. Hovered tile highlight + smart-action preview ring
+    if (hovered != null && state.inBounds(hovered)) {
+      final c = iso.tileCenterToWorld(hovered);
+      _drawHoveredHighlight(
+        canvas,
+        c.x,
+        c.y,
+        hw,
+        hh,
+        animTime,
+        hoverValid: hoverValid,
+      );
+    }
+  }
+
+  void _setTopFacePath(double cx, double cy, double hw, double hh) {
+    _topFacePath
+      ..reset()
+      ..moveTo(cx, cy - hh)
+      ..lineTo(cx + hw, cy)
+      ..lineTo(cx, cy + hh)
+      ..lineTo(cx - hw, cy)
+      ..close();
+  }
+
+  void _drawInspectedHighlight(
+    Canvas canvas,
+    double cx,
+    double cy,
+    double hw,
+    double hh,
+    double animTime,
+  ) {
+    _setTopFacePath(cx, cy, hw, hh);
+    canvas.save();
+    canvas.translate(cx, cy);
+    _hoverFillPaint.shader = _inspectedGlowShader;
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: 76, height: 38),
+      _hoverFillPaint,
+    );
+    canvas.restore();
+    _hoverFillPaint.shader = null;
+
+    final pulse = 0.78 + 0.22 * math.sin(animTime * 3.8);
+    _hoverStrokePaint.color = Color.fromRGBO(129, 212, 250, 0.88 * pulse);
+    canvas.drawPath(_topFacePath, _hoverStrokePaint);
+    _drawSelectionCornerBrackets(
+      canvas,
+      topX: cx,
+      topY: cy - hh,
+      rightX: cx + hw,
+      rightY: cy,
+      bottomX: cx,
+      bottomY: cy + hh,
+      leftX: cx - hw,
+      leftY: cy,
+      color: Color.fromRGBO(225, 245, 254, 0.92 * pulse),
+      inset: 3.0 + (1.0 - pulse) * 3.0,
+    );
+  }
+
+  void _drawHoveredHighlight(
+    Canvas canvas,
+    double cx,
+    double cy,
+    double hw,
+    double hh,
+    double animTime, {
+    required bool hoverValid,
+  }) {
+    _setTopFacePath(cx, cy, hw, hh);
+    canvas.save();
+    canvas.translate(cx, cy);
+    _hoverFillPaint.shader = hoverValid
+        ? _hoverGlowValidShader
+        : _hoverGlowInvalidShader;
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: 78, height: 39),
+      _hoverFillPaint,
+    );
+    canvas.restore();
+    _hoverFillPaint.shader = null;
+
+    final pulse = 0.76 + 0.24 * math.sin(animTime * 5.2);
+    _hoverStrokePaint.color = hoverValid
+        ? Color.fromRGBO(255, 238, 88, 0.94 * pulse)
+        : Color.fromRGBO(229, 57, 53, 0.94 * pulse);
+    canvas.drawPath(_topFacePath, _hoverStrokePaint);
+
+    _hoverInnerStrokePaint.color = hoverValid
+        ? Color.fromRGBO(255, 255, 255, 0.72 * pulse)
+        : Color.fromRGBO(255, 205, 210, 0.72 * pulse);
+    canvas.drawPath(_topFacePath, _hoverInnerStrokePaint);
+
+    _drawSelectionCornerBrackets(
+      canvas,
+      topX: cx,
+      topY: cy - hh,
+      rightX: cx + hw,
+      rightY: cy,
+      bottomX: cx,
+      bottomY: cy + hh,
+      leftX: cx - hw,
+      leftY: cy,
+      color: hoverValid
+          ? Color.fromRGBO(255, 249, 196, 0.96 * pulse)
+          : Color.fromRGBO(255, 138, 128, 0.96 * pulse),
+      inset: 4.0 + math.sin(animTime * 5.2) * 1.6,
+    );
+
+    final ringBreath = 1.0 + math.sin(animTime * 4.8) * 0.08;
+    _selectionRingPaint
+      ..color = hoverValid
+          ? Color.fromRGBO(255, 245, 157, 0.78 * pulse)
+          : Color.fromRGBO(239, 83, 80, 0.78 * pulse)
+      ..strokeWidth = 2.0;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, cy),
+        width: 44.0 * ringBreath,
+        height: 22.0 * ringBreath,
+      ),
+      _selectionRingPaint,
+    );
+    _selectionRingPaint
+      ..color = hoverValid
+          ? Color.fromRGBO(255, 255, 255, 0.65 * pulse)
+          : Color.fromRGBO(255, 205, 210, 0.65 * pulse)
+      ..strokeWidth = 1.2;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, cy),
+        width: 32.0 * ringBreath,
+        height: 16.0 * ringBreath,
+      ),
+      _selectionRingPaint,
+    );
   }
 
   void drawTilePrism(
@@ -641,40 +1129,16 @@ class IsoPrismPainter {
             _cache.cobbleLaneVariants[hash % _cache.cobbleLaneVariants.length];
         canvas.drawImageRect(img, src, dst, _tileBlitPaint);
       case GroundType.soil:
-        final m = tile.moisture.clamp(0.0, 1.0);
-        if (m < 0.5) {
-          final t = (m * 2.0).clamp(0.0, 1.0);
-          canvas.drawImageRect(_cache.soilVariants[0], src, dst, _tileBlitPaint);
-          if (t > 0.04) {
-            _soilBlendPaint.color = Color.fromRGBO(255, 255, 255, t);
-            canvas.drawImageRect(
-              _cache.soilVariants[1],
-              src,
-              dst,
-              _soilBlendPaint,
-            );
-          }
-        } else {
-          final t = ((m - 0.5) * 2.0).clamp(0.0, 1.0);
-          canvas.drawImageRect(_cache.soilVariants[1], src, dst, _tileBlitPaint);
-          if (t > 0.04) {
-            _soilBlendPaint.color = Color.fromRGBO(255, 255, 255, t);
-            canvas.drawImageRect(
-              _cache.soilVariants[2],
-              src,
-              dst,
-              _soilBlendPaint,
-            );
-          }
-        }
-        if (_cache.soilBevelOverlay != null) {
-          canvas.drawImageRect(
-            _cache.soilBevelOverlay!,
-            src,
-            dst,
-            _tileBlitPaint,
-          );
-        }
+        final tierIdx = (tile.moisture.clamp(0.0, 1.0) * 4.0).round().clamp(
+          0,
+          4,
+        );
+        canvas.drawImageRect(
+          _cache.soilMoistureVariants[tierIdx],
+          src,
+          dst,
+          _tileBlitPaint,
+        );
     }
   }
 
@@ -967,6 +1431,7 @@ class IsoPrismPainter {
     required double rightY,
     required double animTime,
     required double dayProgress,
+    bool includeFloatingPebbles = true,
   }) {
     final sway = math.sin(animTime * 1.4 + pos.x + pos.y) * 1.2;
     final sunShift = (0.45 - (dayProgress / 0.82).clamp(0.0, 1.0)) * 4.5;
@@ -1000,24 +1465,38 @@ class IsoPrismPainter {
       _turfPaint.color = const Color(0xFFFF8A80);
       canvas.drawCircle(Offset(bottomX + sway * 0.3, bottomY), 2.2, _turfPaint);
 
-      final tipBottomY = bottomY + 64.0;
-      for (var i = 0; i < 3; i++) {
-        final bob = math.sin(animTime * 1.4 + i * 2.1) * 2.2;
-        final rx = bottomX + (i - 1) * 14.0;
-        final ry = tipBottomY + 10.0 + (i == 1 ? 6.0 : 0.0) + bob;
-        _cliffDetailPaint.color = i.isEven
-            ? const Color(0xFF7D503C)
-            : const Color(0xFF613B2F);
-        canvas.drawOval(
-          Rect.fromCenter(center: Offset(rx, ry), width: 7.5 - i * 1.0, height: 5.0 - i * 0.6),
-          _cliffDetailPaint,
-        );
+      if (includeFloatingPebbles) {
+        _drawFloatingCliffPebbles(canvas, bottomX, bottomY, animTime);
       }
     }
   }
 
-  void _drawSculptedLeftCliff(
-    Canvas canvas, {
+  void _drawFloatingCliffPebbles(
+    Canvas canvas,
+    double bottomX,
+    double bottomY,
+    double animTime,
+  ) {
+    final tipBottomY = bottomY + 64.0;
+    for (var i = 0; i < 3; i++) {
+      final bob = math.sin(animTime * 1.4 + i * 2.1) * 2.2;
+      final rx = bottomX + (i - 1) * 14.0;
+      final ry = tipBottomY + 10.0 + (i == 1 ? 6.0 : 0.0) + bob;
+      _cliffDetailPaint.color = i.isEven
+          ? const Color(0xFF7D503C)
+          : const Color(0xFF613B2F);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(rx, ry),
+          width: 7.5 - i * 1.0,
+          height: 5.0 - i * 0.6,
+        ),
+        _cliffDetailPaint,
+      );
+    }
+  }
+
+  void _setLeftFaceLocalPath({
     required double cx,
     required double cy,
     required double leftX,
@@ -1026,11 +1505,8 @@ class IsoPrismPainter {
     required double bottomY,
     required double d0,
     required double d1,
-    required GridPos pos,
-    required TileState tile,
-    required double animTime,
+    required int hash,
   }) {
-    final hash = pos.x * 23 + pos.y * 19;
     final ldx = leftX - cx;
     final ldy = leftY - cy;
     final bdx = bottomX - cx;
@@ -1051,6 +1527,83 @@ class IsoPrismPainter {
       ..lineTo(midX1, midY1 + (d0 * 0.66 + d1 * 0.34) + jag1)
       ..lineTo(ldx, ldy + d0)
       ..close();
+  }
+
+  void _drawCliffWaterfallOverlay(
+    Canvas canvas, {
+    required double cx,
+    required double cy,
+    required double leftX,
+    required double leftY,
+    required double bottomX,
+    required double bottomY,
+    required GridPos pos,
+    required TileState tile,
+    required int gridSize,
+    required double animTime,
+  }) {
+    final d0 = _leftCliffDepthAtCorner(pos.x, gridSize);
+    final d1 = _leftCliffDepthAtCorner(pos.x + 1, gridSize);
+    final hash = pos.x * 23 + pos.y * 19;
+    _setLeftFaceLocalPath(
+      cx: cx,
+      cy: cy,
+      leftX: leftX,
+      leftY: leftY,
+      bottomX: bottomX,
+      bottomY: bottomY,
+      d0: d0,
+      d1: d1,
+      hash: hash,
+    );
+
+    canvas.save();
+    canvas.translate(cx, cy);
+    canvas.clipPath(_leftFaceLocalPath);
+    _drawCliffSpringWaterfall(canvas, (d0 + d1) * 0.5, animTime);
+    canvas.restore();
+
+    if (tile.ground != GroundType.soil) {
+      _drawLeftTurfOverhang(
+        canvas,
+        leftX: leftX,
+        leftY: leftY,
+        bottomX: bottomX,
+        bottomY: bottomY,
+        seed: hash,
+        animTime: 0.0,
+        drawVine: false,
+      );
+    }
+  }
+
+  void _drawSculptedLeftCliff(
+    Canvas canvas, {
+    required double cx,
+    required double cy,
+    required double leftX,
+    required double leftY,
+    required double bottomX,
+    required double bottomY,
+    required double d0,
+    required double d1,
+    required GridPos pos,
+    required TileState tile,
+    required double animTime,
+    bool includeWaterfall = true,
+  }) {
+    final hash = pos.x * 23 + pos.y * 19;
+    _setLeftFaceLocalPath(
+      cx: cx,
+      cy: cy,
+      leftX: leftX,
+      leftY: leftY,
+      bottomX: bottomX,
+      bottomY: bottomY,
+      d0: d0,
+      d1: d1,
+      hash: hash,
+    );
 
     canvas.save();
     canvas.translate(cx, cy);
@@ -1111,7 +1664,7 @@ class IsoPrismPainter {
     );
 
     // Crystal sky-spring waterfall cascading off the front cliff below the Well column
-    if (pos.x == 2) {
+    if (includeWaterfall && pos.x == 2) {
       _drawCliffSpringWaterfall(canvas, (d0 + d1) * 0.5, animTime);
     }
 
@@ -1280,6 +1833,7 @@ class IsoPrismPainter {
     required double bottomY,
     required int seed,
     required double animTime,
+    bool drawVine = true,
   }) {
     final dx = bottomX - leftX;
     final dy = bottomY - leftY;
@@ -1326,7 +1880,7 @@ class IsoPrismPainter {
     canvas.drawLine(Offset(leftX + 1, leftY + 1.0), Offset(bottomX - 1, bottomY + 1.0), _turfRimPaint);
 
     // Swaying hanging ivy vine & cliff blossoms
-    if (seed % 2 == 0) {
+    if (drawVine && seed % 2 == 0) {
       final vx = p2x - 2;
       final vy = p2y + 8.5;
       final len = 16.0 + (seed % 4) * 3.5;

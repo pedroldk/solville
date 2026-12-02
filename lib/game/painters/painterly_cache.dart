@@ -19,6 +19,7 @@ class PainterlyCache {
 
   final List<ui.Image> grassVariants = <ui.Image>[];
   final List<ui.Image> soilVariants = <ui.Image>[];
+  final List<ui.Image> soilMoistureVariants = <ui.Image>[];
   final List<ui.Image> stonePathVariants = <ui.Image>[];
   final List<ui.Image> cobbleLaneVariants = <ui.Image>[];
   final List<ui.Image> weedsVariants = <ui.Image>[];
@@ -43,11 +44,17 @@ class PainterlyCache {
         _paintGrassVariant(canvas, hw, hh, i);
       }));
     }
-    for (var tier = 0; tier < 3; tier++) {
-      soilVariants.add(_bakeTile((canvas, hw, hh) {
+    for (var tier = 0; tier < 5; tier++) {
+      soilMoistureVariants.add(_bakeTile((canvas, hw, hh) {
         _paintSoilTier(canvas, hw, hh, tier);
       }));
     }
+    // Alias 0%, 50%, 100% into soilVariants for backward compatibility (disposed via soilMoistureVariants).
+    soilVariants.addAll(<ui.Image>[
+      soilMoistureVariants[0],
+      soilMoistureVariants[2],
+      soilMoistureVariants[4],
+    ]);
     for (var i = 0; i < 2; i++) {
       stonePathVariants.add(_bakeTile((canvas, hw, hh) {
         _paintStonePathVariant(canvas, hw, hh, i);
@@ -66,7 +73,6 @@ class PainterlyCache {
 
     waterBase = _bakeTile(_paintWaterBase);
     waterFoamOverlay = _bakeTile(_paintWaterFoamOverlay);
-    soilBevelOverlay = _bakeTile(_paintSoilBevelOverlay);
     shadowSprite = _bakeShadowSprite();
   }
 
@@ -185,17 +191,24 @@ class PainterlyCache {
     final path = _diamondPath(hw, hh);
     final rect = Rect.fromCenter(center: Offset.zero, width: hw * 2, height: hh * 2);
 
-    // 0: Warm dry sunlit loam, 1: Moist rich cocoa, 2: Deep hydrated espresso
-    final Color baseNW = switch (tier) {
-      0 => const Color(0xFFD19664),
-      1 => const Color(0xFF8C5332),
-      _ => const Color(0xFF522D1A),
-    };
-    final Color baseSE = switch (tier) {
-      0 => const Color(0xFFA86F45),
-      1 => const Color(0xFF67391E),
-      _ => const Color(0xFF341A0D),
-    };
+    // 5 moisture tiers (0: 0% dry, 1: 25%, 2: 50% moist, 3: 75%, 4: 100% hydrated)
+    final Color baseNW;
+    final Color baseSE;
+    final Color troughColor;
+    final Color ridgeHighlight;
+    if (tier <= 2) {
+      final t = tier / 2.0;
+      baseNW = Color.lerp(const Color(0xFFD19664), const Color(0xFF8C5332), t)!;
+      baseSE = Color.lerp(const Color(0xFFA86F45), const Color(0xFF67391E), t)!;
+      troughColor = Color.lerp(const Color(0xFF744426), const Color(0xFF422110), t)!;
+      ridgeHighlight = Color.lerp(const Color(0x7FF5C99B), const Color(0x5AC2875E), t)!;
+    } else {
+      final t = (tier - 2) / 2.0;
+      baseNW = Color.lerp(const Color(0xFF8C5332), const Color(0xFF522D1A), t)!;
+      baseSE = Color.lerp(const Color(0xFF67391E), const Color(0xFF341A0D), t)!;
+      troughColor = Color.lerp(const Color(0xFF422110), const Color(0xFF200F07), t)!;
+      ridgeHighlight = Color.lerp(const Color(0x5AC2875E), const Color(0x4A99684B), t)!;
+    }
 
     final bgPaint = ui.Paint()
       ..shader = LinearGradient(
@@ -209,17 +222,6 @@ class PainterlyCache {
     canvas.drawPath(path, bgPaint);
 
     // Sculpted 3D isometric furrow ridges running parallel to NW-SE axis
-    final troughColor = switch (tier) {
-      0 => const Color(0xFF744426),
-      1 => const Color(0xFF422110),
-      _ => const Color(0xFF200F07),
-    };
-    final ridgeHighlight = switch (tier) {
-      0 => const Color(0x7FF5C99B),
-      1 => const Color(0x5AC2875E),
-      _ => const Color(0x4A99684B),
-    };
-
     final troughPaint = ui.Paint()
       ..color = troughColor
       ..strokeWidth = 3.5
@@ -252,23 +254,33 @@ class PainterlyCache {
       canvas.drawCircle(Offset(sx, sy), 0.9 + rng.nextDouble() * 0.8, speckPaint);
     }
 
-    // Glossy moisture glint on wet hydrated soil
-    if (tier == 2) {
+    // Glossy moisture glint on wet hydrated soil (75% & 100%)
+    if (tier >= 3) {
       final sheenPaint = ui.Paint()
-        ..color = const Color(0x36FFF8E1)
+        ..color = tier == 3 ? const Color(0x20FFF8E1) : const Color(0x36FFF8E1)
         ..strokeWidth = 1.4
         ..strokeCap = ui.StrokeCap.round;
       canvas.drawLine(const Offset(-13, -7), const Offset(7, 3), sheenPaint);
       canvas.drawLine(const Offset(-6, 1), const Offset(13, 10), sheenPaint);
-      canvas.drawLine(const Offset(-16, 0), const Offset(-2, 7), sheenPaint);
+      if (tier == 4) {
+        canvas.drawLine(const Offset(-16, 0), const Offset(-2, 7), sheenPaint);
+      }
     }
 
+    // Baked outer rim + inner soil bevel (eliminates separate overlay blit)
     _paintSunlitRim(
       canvas,
       hw,
       hh,
       const Color(0x22FFE0B2),
       const Color(0x303E2723),
+    );
+    _paintSunlitRim(
+      canvas,
+      hw - 0.6,
+      hh - 0.3,
+      const Color(0x2EFFF3E0),
+      const Color(0x3D261412),
     );
     canvas.restore();
   }
@@ -551,20 +563,6 @@ class PainterlyCache {
     canvas.restore();
   }
 
-  void _paintSoilBevelOverlay(ui.Canvas canvas, double hw, double hh) {
-    final path = _diamondPath(hw, hh);
-    canvas.save();
-    canvas.clipPath(path);
-    _paintSunlitRim(
-      canvas,
-      hw - 0.6,
-      hh - 0.3,
-      const Color(0x2EFFF3E0),
-      const Color(0x3D261412),
-    );
-    canvas.restore();
-  }
-
   ui.Image _bakeShadowSprite() {
     final imgW = (shadowSpriteWidth * oversample).round();
     final imgH = (shadowSpriteHeight * oversample).round();
@@ -602,7 +600,7 @@ class PainterlyCache {
     for (final img in grassVariants) {
       img.dispose();
     }
-    for (final img in soilVariants) {
+    for (final img in soilMoistureVariants) {
       img.dispose();
     }
     for (final img in stonePathVariants) {
@@ -616,6 +614,7 @@ class PainterlyCache {
     }
     grassVariants.clear();
     soilVariants.clear();
+    soilMoistureVariants.clear();
     stonePathVariants.clear();
     cobbleLaneVariants.clear();
     weedsVariants.clear();

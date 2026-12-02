@@ -15,30 +15,6 @@ float hash21(vec2 p) {
   return fract(p.x * p.y);
 }
 
-float valueNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  float a = hash21(i);
-  float b = hash21(i + vec2(1.0, 0.0));
-  float c = hash21(i + vec2(0.0, 1.0));
-  float d = hash21(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-float cirrusFbm(vec2 p) {
-  float v = 0.0;
-  float amp = 0.55;
-  v += amp * valueNoise(p);
-  p = p * 2.07 + vec2(13.1, 7.4);
-  amp *= 0.5;
-  v += amp * valueNoise(p);
-  p = p * 2.13 + vec2(5.2, 19.7);
-  amp *= 0.45;
-  v += amp * valueNoise(p);
-  return v;
-}
-
 void main() {
   vec2 res = max(uResolution, vec2(1.0));
   vec2 fragCoord = FlutterFragCoord().xy;
@@ -110,29 +86,37 @@ void main() {
 
   // Sun arc coordinates shared with AtmospherePainter & solville_atmosphere.frag
   float sunArc = clamp(p / 0.82, 0.0, 1.0);
+  float sunArcOff = (sunArc - 0.35) * 1.35;
   vec2 sunPx = vec2(
     res.x * mix(0.18, 0.82, sunArc),
-    res.y * (0.14 + 0.18 * pow((sunArc - 0.35) * 1.35, 2.0))
+    res.y * (0.14 + 0.18 * (sunArcOff * sunArcOff))
   );
 
   // Horizon aerial perspective & directional solar warmth around sun azimuth
   float sunVis = (1.0 - smoothstep(0.70, 0.81, p)) * (1.0 - rain * 0.85);
   float goldenPeak = smoothstep(0.50, 0.70, p) * (1.0 - smoothstep(0.76, 0.90, p));
   float dawnPeak = (1.0 - smoothstep(0.0, 0.22, p));
-  float azimuth = exp(-pow((uv.x - sunPx.x / res.x) * 2.2, 2.0));
+  float azDx = (uv.x - sunPx.x / res.x) * 2.2;
+  float azimuth = exp(-(azDx * azDx));
   float horizonBand = smoothstep(0.38, 0.95, uv.y) * (1.0 - smoothstep(0.95, 1.08, uv.y));
   vec3 scatterCol = mix(vec3(1.0, 0.93, 0.78), vec3(1.0, 0.68, 0.42), max(goldenPeak, dawnPeak * 0.7));
   sky += scatterCol * azimuth * horizonBand * (0.12 + 0.22 * max(goldenPeak, dawnPeak * 0.6)) * sunVis;
 
-  // High-altitude procedural cirrus wisps for painterly sky depth
-  vec2 cirrusUv = vec2(uv.x * (res.x / res.y) * 2.1 + uTime * 0.010, uv.y * 6.8);
-  float wispRaw = cirrusFbm(cirrusUv + vec2(cirrusFbm(cirrusUv * 0.6) * 0.8, 0.0));
-  float wispMask = smoothstep(0.54, 0.84, wispRaw) * (1.0 - smoothstep(0.45, 0.78, uv.y)) * smoothstep(0.03, 0.18, uv.y);
-  vec3 cirrusCol = mix(vec3(0.96, 0.99, 1.0), vec3(1.0, 0.82, 0.64), goldenPeak);
-  cirrusCol = mix(cirrusCol, vec3(0.54, 0.62, 0.82), smoothstep(0.75, 0.95, p) * 0.75);
-  cirrusCol = mix(cirrusCol, vec3(0.76, 0.82, 0.86), rain * 0.75);
-  float cirrusStrength = mix(0.22, 0.30, goldenPeak) * (1.0 - smoothstep(0.78, 0.95, p) * 0.55);
-  sky = mix(sky, cirrusCol, wispMask * cirrusStrength);
+  // High-altitude procedural cirrus wisps (fast 3-term analytic sin/cos)
+  if (uv.y > 0.03 && uv.y < 0.72) {
+    float cx = uv.x * (res.x / res.y) * 2.4 + uTime * 0.014;
+    float cy = uv.y * 7.2;
+    float w1 = sin(cx * 2.3 + sin(cy * 1.6 + cx * 0.6) * 0.85);
+    float w2 = cos(cx * 4.1 - cy * 2.2 + 1.1);
+    float w3 = sin(cx * 6.7 + cy * 3.1 - uTime * 0.03);
+    float wispRaw = 0.5 + 0.28 * w1 + 0.14 * w2 + 0.08 * w3;
+    float wispMask = smoothstep(0.56, 0.86, wispRaw) * (1.0 - smoothstep(0.42, 0.72, uv.y)) * smoothstep(0.03, 0.16, uv.y);
+    vec3 cirrusCol = mix(vec3(0.96, 0.99, 1.0), vec3(1.0, 0.82, 0.64), goldenPeak);
+    cirrusCol = mix(cirrusCol, vec3(0.54, 0.62, 0.82), smoothstep(0.75, 0.95, p) * 0.75);
+    cirrusCol = mix(cirrusCol, vec3(0.76, 0.82, 0.86), rain * 0.75);
+    float cirrusStrength = mix(0.22, 0.30, goldenPeak) * (1.0 - smoothstep(0.78, 0.95, p) * 0.55);
+    sky = mix(sky, cirrusCol, wispMask * cirrusStrength);
+  }
 
   // Arcing sunlit Mediterranean Sun with subtle atmospheric god-rays
   if (sunVis > 0.005) {
@@ -144,42 +128,34 @@ void main() {
     float coronaInner = exp(-dist * 11.5) * 0.54;
     float disc = 1.0 - smoothstep(0.030, 0.038, dist);
 
-    // Sun-tracked subtle rays around disc
-    float angle = atan(dSun.y, dSun.x);
-    float rays = 0.5 + 0.5 * sin(angle * 8.0 + uTime * 0.22);
-    float rays2 = 0.5 + 0.5 * cos(angle * 5.0 - uTime * 0.16);
-    float rayGlow = (rays * 0.6 + rays2 * 0.4) * exp(-dist * 4.2) * 0.17;
+    // Sun-tracked subtle rays around disc (gated within dist < 0.50)
+    float rayGlow = 0.0;
+    if (dist < 0.50) {
+      float angle = atan(dSun.y, dSun.x);
+      float rays = 0.5 + 0.5 * sin(angle * 8.0 + uTime * 0.22);
+      float rays2 = 0.5 + 0.5 * cos(angle * 5.0 - uTime * 0.16);
+      rayGlow = (rays * 0.6 + rays2 * 0.4) * exp(-dist * 4.2) * 0.17 * (1.0 - smoothstep(0.38, 0.50, dist));
+    }
 
     vec3 sunColor = mix(vec3(1.0, 0.97, 0.80), vec3(1.0, 0.72, 0.38), smoothstep(0.55, 0.80, p));
     sky += sunColor * (coronaWide + rayGlow) * sunVis;
     sky = mix(sky, vec3(1.0, 0.98, 0.90), clamp((coronaInner + disc) * sunVis, 0.0, 1.0));
   }
 
-  // Soft twinkling dusk stars (primary + fine background starfield) & crescent moon
+  // Soft twinkling dusk stars (single crisp 20.0 grid) & crescent moon
   float starVis = smoothstep(0.70, 0.92, p) * (1.0 - rain * 0.95);
   if (starVis > 0.01 && uv.y < 0.70) {
-    vec2 starGrid = (fragCoord / minDim) * 18.0;
+    vec2 starGrid = (fragCoord / minDim) * 20.0;
     vec2 cellId = floor(starGrid);
     vec2 cellUv = fract(starGrid) - 0.5;
     float rnd = hash21(cellId);
-    if (rnd > 0.84) {
+    if (rnd > 0.82) {
       vec2 offset = vec2(hash21(cellId + 1.3), hash21(cellId + 7.1)) - 0.5;
       float dStar = length(cellUv - offset * 0.55);
       float twinkle = 0.55 + 0.45 * sin(uTime * (1.8 + rnd * 2.5) + rnd * 20.0);
-      float starMask = smoothstep(0.11, 0.015, dStar) * (1.0 - smoothstep(0.42, 0.68, uv.y));
-      sky += vec3(1.0, 0.96, 0.84) * starMask * twinkle * starVis * 0.85;
-    }
-
-    vec2 fineGrid = (fragCoord / minDim) * 32.0;
-    vec2 fineId = floor(fineGrid);
-    vec2 fineUv = fract(fineGrid) - 0.5;
-    float rnd2 = hash21(fineId + 31.7);
-    if (rnd2 > 0.90) {
-      vec2 offset2 = vec2(hash21(fineId + 3.7), hash21(fineId + 9.2)) - 0.5;
-      float dStar2 = length(fineUv - offset2 * 0.5);
-      float twinkle2 = 0.60 + 0.40 * cos(uTime * (2.2 + rnd2 * 2.0) + rnd2 * 14.0);
-      float mask2 = smoothstep(0.09, 0.015, dStar2) * (1.0 - smoothstep(0.36, 0.62, uv.y));
-      sky += vec3(0.84, 0.91, 1.0) * mask2 * twinkle2 * starVis * 0.45;
+      float starMask = smoothstep(0.10, 0.015, dStar) * (1.0 - smoothstep(0.42, 0.68, uv.y));
+      vec3 starCol = mix(vec3(0.88, 0.93, 1.0), vec3(1.0, 0.96, 0.84), step(0.88, rnd));
+      sky += starCol * starMask * twinkle * starVis * (0.65 + 0.25 * step(0.90, rnd));
     }
   }
 

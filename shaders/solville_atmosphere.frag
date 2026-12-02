@@ -26,26 +26,35 @@ void main() {
 
   // Sun-tracked volumetric god-rays synced to uDayProgress sun arc
   float sunArc = clamp(p / 0.82, 0.0, 1.0);
+  float arcOff = (sunArc - 0.35) * 1.35;
   vec2 sunUV = vec2(
     mix(0.18, 0.82, sunArc),
-    0.14 + 0.18 * pow((sunArc - 0.35) * 1.35, 2.0)
+    0.14 + 0.18 * (arcOff * arcOff)
   );
   vec2 fromSun = uv - sunUV;
   vec2 fromSunAspect = vec2(fromSun.x * aspect, fromSun.y);
   float sunDist = length(fromSunAspect);
-  float sunAngle = atan(fromSunAspect.y, fromSunAspect.x);
-
-  float shaft1 = pow(0.5 + 0.5 * sin(sunAngle * 9.0 + uTime * 0.18), 3.0);
-  float shaft2 = pow(0.5 + 0.5 * cos(sunAngle * 15.0 - uTime * 0.11 + 1.2), 4.0);
-  float downMask = smoothstep(-0.15, 0.25, fromSun.y);
-  float distFade = exp(-sunDist * 1.15) * smoothstep(0.03, 0.18, sunDist);
-  float rayMask = (shaft1 * 0.62 + shaft2 * 0.38) * downMask * distFade;
 
   float sunStrength = (1.0 - smoothstep(0.74, 0.90, p)) * (1.0 - rain * 0.90);
   float goldenPeak = smoothstep(0.52, 0.72, p) * (1.0 - smoothstep(0.78, 0.92, p));
 
-  vec3 rayColor = mix(vec3(1.0, 0.96, 0.82), vec3(1.0, 0.76, 0.42), goldenPeak);
-  float rayAlpha = rayMask * sunStrength * (0.105 + 0.075 * goldenPeak);
+  vec3 rayColor = vec3(0.0);
+  float rayAlpha = 0.0;
+  if (sunStrength > 0.005 && fromSun.y > -0.15) {
+    if (sunDist < 1.35 && sunDist > 0.02) {
+      float sunAngle = atan(fromSunAspect.y, fromSunAspect.x);
+      float s1 = 0.5 + 0.5 * sin(sunAngle * 9.0 + uTime * 0.18);
+      float shaft1 = s1 * s1 * s1;
+      float s2 = 0.5 + 0.5 * cos(sunAngle * 15.0 - uTime * 0.11 + 1.2);
+      float s2sq = s2 * s2;
+      float shaft2 = s2sq * s2sq;
+      float downMask = smoothstep(-0.15, 0.25, fromSun.y);
+      float distFade = exp(-sunDist * 1.15) * smoothstep(0.03, 0.18, sunDist) * (1.0 - smoothstep(1.10, 1.35, sunDist));
+      float rayMask = (shaft1 * 0.62 + shaft2 * 0.38) * downMask * distFade;
+      rayColor = mix(vec3(1.0, 0.96, 0.82), vec3(1.0, 0.76, 0.42), goldenPeak);
+      rayAlpha = rayMask * sunStrength * (0.105 + 0.075 * goldenPeak);
+    }
+  }
 
   // Golden hour warm wash, twilight indigo grading, and cozy rainy mist veil
   float twilightFactor = smoothstep(0.72, 0.98, p) * (1.0 - rain * 0.35);
@@ -78,7 +87,8 @@ void main() {
         ) * 0.22;
         float d = length(cuv - drift);
         float pulse = 0.45 + 0.55 * sin(uTime * (2.4 + rnd * 2.0) + rnd * 20.0);
-        float glow = exp(-d * 7.0) * pulse * twilightFactor * (1.0 - rain) * 0.11;
+        float t = max(0.0, 1.0 - d * 2.8);
+        float glow = (t * t) * pulse * twilightFactor * (1.0 - rain) * 0.11;
         tintRgb += vec3(1.0, 0.88, 0.42) * glow;
         tintAlpha += glow;
       }

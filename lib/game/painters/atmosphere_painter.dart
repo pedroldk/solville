@@ -38,7 +38,6 @@ class AtmospherePainter {
   final ui.Path _beamPath = ui.Path();
   final ui.Path _moonPath = ui.Path();
   final ui.Path _isletPath = ui.Path();
-  final ui.Path _islandClipPath = ui.Path();
   final ui.Path _birdPath = ui.Path();
 
   double _cachedSkyW = -1;
@@ -616,7 +615,8 @@ class AtmospherePainter {
   }
 
   /// Renders soft drifting cloud shadows moving slowly across the sunlit
-  /// island diamond during sunny / golden-breeze daylight.
+  /// inner island diamond during sunny / golden-breeze daylight with smooth
+  /// entry/exit edge fade and zero GPU stencil clipping overhead.
   void drawCloudShadows(
     ui.Canvas canvas,
     IsoProjection iso,
@@ -629,41 +629,43 @@ class AtmospherePainter {
 
     final hw = iso.tileWidth * 0.5;
     final hh = iso.tileHeight * 0.5;
-    final top = Offset(0, -hh);
-    final right = Offset(gridSize * hw, (gridSize - 1) * hh);
-    final bottom = Offset(0, (2 * gridSize - 1) * hh);
-    final left = Offset(-gridSize * hw, (gridSize - 1) * hh);
-
-    _islandClipPath
-      ..reset()
-      ..moveTo(top.dx, top.dy)
-      ..lineTo(right.dx, right.dy)
-      ..lineTo(bottom.dx, bottom.dy)
-      ..lineTo(left.dx, left.dy)
-      ..close();
+    final topY = -hh;
+    final bottomY = (2 * gridSize - 1) * hh;
+    final centerY = (topY + bottomY) * 0.5;
+    final halfH = (bottomY - topY) * 0.5;
+    final halfW = gridSize * hw;
+    if (halfH <= 0 || halfW <= 0) return;
 
     final fade = 1.0 - ((dayProgress - 0.65) / 0.15).clamp(0.0, 1.0);
-    _cloudShadowPaint.color = Color.fromRGBO(24, 52, 82, 0.065 * fade);
+    if (fade <= 0.005) return;
 
-    final spanW = right.dx - left.dx + 320.0;
-    canvas.save();
-    canvas.clipPath(_islandClipPath);
     for (var i = 0; i < 3; i++) {
-      final sx =
-          left.dx -
-          160.0 +
-          ((animTime * (12.0 + i * 2.5) + i * 380.0) % spanW);
-      final sy = top.dy + (bottom.dy - top.dy) * (0.24 + i * 0.27);
+      final fy = 0.28 + i * 0.22;
+      final sy = topY + (bottomY - topY) * fy;
+      final ny = ((sy - centerY) / halfH).abs();
+      final oh = 64.0 + i * 8.0;
+      final safeHalfW =
+          halfW * (1.0 - (ny + (oh * 0.5) / halfH).clamp(0.0, 1.0));
+      final ow = math.min(180.0 + i * 24.0, safeHalfW * 1.15);
+      final travelHalfW = safeHalfW - ow * 0.5;
+      if (travelHalfW <= 4.0 || ow <= 4.0) continue;
+
+      final t = (animTime * (0.045 + i * 0.008) + i * 0.34) % 1.0;
+      final edgeFade = math.sin(t * math.pi);
+      if (edgeFade <= 0.01) continue;
+
+      final sx = -travelHalfW + t * (2.0 * travelHalfW);
+      _cloudShadowPaint.color = Color.fromRGBO(
+        24,
+        52,
+        82,
+        0.065 * fade * edgeFade,
+      );
       canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(sx, sy),
-          width: 220.0 + i * 35.0,
-          height: 92.0 + i * 14.0,
-        ),
+        Rect.fromCenter(center: Offset(sx, sy), width: ow, height: oh),
         _cloudShadowPaint,
       );
     }
-    canvas.restore();
   }
 
   /// Renders soft additive warm golden light pools around lanterns, farmhouse

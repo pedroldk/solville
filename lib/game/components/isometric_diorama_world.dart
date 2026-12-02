@@ -66,6 +66,11 @@ class IsometricDioramaWorldComponent extends Component
   int _cachedGridSize = -1;
   double _stepDustCooldown = 0.0;
 
+  Picture? _staticTerrainPicture;
+  int _staticTerrainGridSize = -1;
+  int _staticTerrainDayBucket = -1;
+  int _staticTerrainTileHash = -1;
+
   static const double _popDuration = 0.34;
 
   late final List<StrollingVillager> _villagers = <StrollingVillager>[
@@ -114,8 +119,14 @@ class IsometricDioramaWorldComponent extends Component
   double _animTime = 0.0;
   double get animTime => _animTime;
 
+  void _disposeStaticTerrainPicture() {
+    _staticTerrainPicture?.dispose();
+    _staticTerrainPicture = null;
+  }
+
   @override
   void onRemove() {
+    _disposeStaticTerrainPicture();
     _prismPainter.dispose();
     _painterlyCache.dispose();
     super.onRemove();
@@ -242,8 +253,8 @@ class IsometricDioramaWorldComponent extends Component
         p.angle += p.angularVelocity * dt;
       }
     }
-    if (_vfx.length > 180) {
-      _vfx.removeRange(0, _vfx.length - 180);
+    if (_vfx.length > 100) {
+      _vfx.removeRange(0, _vfx.length - 100);
     }
   }
 
@@ -301,8 +312,36 @@ class IsometricDioramaWorldComponent extends Component
       _animTime,
     );
 
-    // Pass 0.5: Feathered multi-layered floating island drop shadow
-    _prismPainter.drawIslandDropShadow(canvas, size, state.dayProgress);
+    // Pass 0.5 + Pass 1: Cached static terrain ui.Picture (drop shadow,
+    // sculpted cliff faces, and all static non-water tile tops)
+    final dayBucket = (state.dayProgress * 40.0).round();
+    final tileHash = _computeTerrainSignatureHash(tiles, size, dayBucket);
+    if (_staticTerrainPicture == null ||
+        _staticTerrainGridSize != size ||
+        _staticTerrainDayBucket != dayBucket ||
+        _staticTerrainTileHash != tileHash) {
+      _disposeStaticTerrainPicture();
+      final recorder = PictureRecorder();
+      final cullBounds = Rect.fromLTRB(
+        -size * halfTileW - 200.0,
+        -120.0,
+        size * halfTileW + 200.0,
+        (size * 2) * halfTileH + 360.0,
+      );
+      final recCanvas = Canvas(recorder, cullBounds);
+      _prismPainter.drawStaticIslandTerrain(
+        recCanvas,
+        gridSize: size,
+        tiles: tiles,
+        gridPositions: _cachedGridPos,
+        dayProgress: state.dayProgress,
+      );
+      _staticTerrainPicture = recorder.endRecording();
+      _staticTerrainGridSize = size;
+      _staticTerrainDayBucket = dayBucket;
+      _staticTerrainTileHash = tileHash;
+    }
+    canvas.drawPicture(_staticTerrainPicture!);
 
     final previewRadius = hovered != null
         ? _prismPainter.sprinklerPreviewRadius(state)
@@ -311,51 +350,29 @@ class IsometricDioramaWorldComponent extends Component
     final sumStart = math.max(0, (minVisY / halfTileH).floor());
     final sumEnd = math.min(maxSum, (maxVisY / halfTileH).ceil());
     final inspected = controller.inspectedTile;
-
-    // Pass 1: Isometric painterly terrain prisms & sculpted sky-island cliffs
-    for (var sum = sumStart; sum <= sumEnd; sum++) {
-      final minXBound = math.max(0, sum - (size - 1));
-      final maxXBound = math.min(size - 1, sum);
-      final xStart = math.max(
-        minXBound,
-        ((minVisX / halfTileW + sum) * 0.5).floor(),
-      );
-      final xEnd = math.min(
-        maxXBound,
-        ((maxVisX / halfTileW + sum) * 0.5).ceil(),
-      );
-      for (var x = xStart; x <= xEnd; x++) {
-        final y = sum - x;
-        final idx = y * size + x;
-        final pos = _cachedGridPos[idx];
-        final tile = tiles[idx];
-        final isHovered = hovered != null && hovered.x == x && hovered.y == y;
-        final isInspected =
-            inspected != null && inspected.x == x && inspected.y == y;
-        final hoverValid = isHovered
-            ? _isPlacementValid(state, tile)
+    final hoverValid =
+        hovered != null && state.inBounds(hovered)
+            ? _isPlacementValid(state, state.tileAt(hovered))
             : true;
-        final inSprinklerPreview =
-            previewRadius > 0 &&
-            hovered != null &&
-            (hovered.x - x).abs() <= previewRadius &&
-            (hovered.y - y).abs() <= previewRadius;
 
-        _prismPainter.drawTilePrism(
-          canvas,
-          pos: pos,
-          tile: tile,
-          tiles: tiles,
-          gridSize: size,
-          isHovered: isHovered,
-          isInspected: isInspected,
-          isInSprinklerPreview: inSprinklerPreview,
-          animTime: _animTime,
-          dayProgress: state.dayProgress,
-          hoverValid: hoverValid,
-        );
-      }
-    }
+    // Pass 1.1: Dynamic terrain overlays (oasis water/caustics, cliff
+    // waterfall, soil/foliage glints, popping tiles, sprinkler & hover rings)
+    _prismPainter.drawDynamicTerrainOverlays(
+      canvas,
+      state: state,
+      gridPositions: _cachedGridPos,
+      sumStart: sumStart,
+      sumEnd: sumEnd,
+      minVisX: minVisX,
+      maxVisX: maxVisX,
+      animTime: _animTime,
+      hovered: hovered,
+      inspected: inspected,
+      hoverValid: hoverValid,
+      previewRadius: previewRadius,
+      tilePopTimes: _tilePopTimes,
+      popDuration: _popDuration,
+    );
 
     // Pass 1.2: Soft drifting cloud shadows sweeping across sunlit island
     _atmospherePainter.drawCloudShadows(
@@ -557,6 +574,28 @@ class IsometricDioramaWorldComponent extends Component
       animTime: _animTime,
     );
     _fxPainter.drawFloatingVfx(canvas, _vfx);
+  }
+
+  int _computeTerrainSignatureHash(
+    List<TileState> tiles,
+    int gridSize,
+    int dayBucket,
+  ) {
+    var hash = ((gridSize * 1000003) ^ dayBucket) & 0x3FFFFFFF;
+    for (var i = 0; i < tiles.length; i++) {
+      final t = tiles[i];
+      final moistureBucket = t.ground == GroundType.soil
+          ? (t.moisture.clamp(0.0, 1.0) * 4.0).round()
+          : 0;
+      final bits =
+          t.ground.index |
+          (moistureBucket << 3) |
+          (t.fertilized ? 64 : 0) |
+          (t.landmark == LandmarkKind.oasisFountain ? 128 : 0) |
+          (t.structure == StructureType.none ? 256 : 0);
+      hash = ((hash * 31) ^ bits) & 0x3FFFFFFF;
+    }
+    return hash;
   }
 
   void _drawDynamicInBand(
