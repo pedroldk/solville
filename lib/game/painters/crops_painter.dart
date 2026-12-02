@@ -49,7 +49,34 @@ class CropsPainter {
     ..strokeWidth = 1.1;
   static final Paint _moistureFillPaint = Paint()
     ..color = const Color(0xFF039BE5);
+  static final Paint _auraPaint = Paint();
   static final Path _leafPath = Path();
+
+  static Shader? _ripeAuraShader;
+  static Shader? _goldenAuraShader;
+
+  static void _ensureAuraShaders() {
+    _ripeAuraShader ??= Gradient.radial(
+      Offset.zero,
+      26.0,
+      const <Color>[
+        Color(0x66FFF176),
+        Color(0x2EFFCA28),
+        Color(0x00FFCA28),
+      ],
+      const <double>[0.0, 0.55, 1.0],
+    );
+    _goldenAuraShader ??= Gradient.radial(
+      Offset.zero,
+      30.0,
+      const <Color>[
+        Color(0x88FFF59D),
+        Color(0x44FFD54F),
+        Color(0x00FFB300),
+      ],
+      const <double>[0.0, 0.52, 1.0],
+    );
+  }
 
   void drawPlantedCrop(
     Canvas canvas,
@@ -62,10 +89,13 @@ class CropsPainter {
     bool showDetailedMeters = false,
     double popScale = 1.0,
   }) {
+    _ensureAuraShaders();
     final def = SolvilleCatalog.crops[crop.cropId]!;
-    final sway =
-        math.sin(animTime * 1.55 + pos.x * 0.9 + pos.y * 0.7) *
-        (1.3 + crop.growth * 1.8);
+    // Rolling spatial wind-wave across the field
+    final windWave =
+        math.sin(animTime * 1.85 + pos.x * 0.65 + pos.y * 0.45) +
+        0.30 * math.sin(animTime * 3.1 + pos.x * 0.35 - pos.y * 0.25);
+    final sway = windWave * (0.95 + crop.growth * 1.80);
     final isDrooping = crop.isDrooping;
     final stemDark = isDrooping
         ? const Color(0xFF827717)
@@ -85,24 +115,29 @@ class CropsPainter {
     }
 
     if (crop.growth < 0.25) {
-      // Stage 1: Tender sprouting shoots with twin curved cotyledon leaves
-      final h = 6.0 + crop.growth * 24.0;
+      // Stage 1 (Sprout): Tender shoots with twin cotyledon leaves + emerging center bud
+      final t = (crop.growth / 0.25).clamp(0.0, 1.0);
+      final h = 5.5 + t * 6.5;
       _stemPaint
         ..color = stemMid
         ..strokeWidth = 2.2;
-      _foliagePaint.color = stemLit;
       for (final ox in const <double>[-9.0, 0.0, 9.0]) {
         final topX = cx + ox + sway * 0.35;
         final topY = cy + 2 - h;
         canvas.drawLine(Offset(cx + ox, cy + 2), Offset(topX, topY), _stemPaint);
+        _foliagePaint.color = stemLit;
         canvas.drawOval(
-          Rect.fromCenter(center: Offset(topX - 2.6, topY + 0.5), width: 5.2, height: 3.0),
+          Rect.fromCenter(center: Offset(topX - 2.6, topY + 0.5), width: 4.4 + t * 1.4, height: 2.8 + t * 0.6),
           _foliagePaint,
         );
         canvas.drawOval(
-          Rect.fromCenter(center: Offset(topX + 2.6, topY - 0.5), width: 5.2, height: 3.0),
+          Rect.fromCenter(center: Offset(topX + 2.6, topY - 0.5), width: 4.4 + t * 1.4, height: 2.8 + t * 0.6),
           _foliagePaint,
         );
+        if (t > 0.45) {
+          _foliagePaint.color = stemMid;
+          canvas.drawCircle(Offset(topX, topY - 1.4), 1.5, _foliagePaint);
+        }
       }
     } else {
       final scale = (0.52 + crop.growth * 0.48).clamp(0.52, 1.0);
@@ -114,6 +149,24 @@ class CropsPainter {
         ),
         _cropShadowPaint,
       );
+
+      // Subtle warm golden ground glow rim under ripe/golden crops
+      if (crop.isRipe || crop.isGolden) {
+        final pulse = 0.5 + 0.5 * math.sin(animTime * 3.4 + pos.x * 0.7 + pos.y * 0.5);
+        canvas.save();
+        canvas.translate(cx, cy - 6);
+        _auraPaint.shader = crop.isGolden ? _goldenAuraShader : _ripeAuraShader;
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: (crop.isGolden ? 52.0 : 44.0) + pulse * 4.0,
+            height: (crop.isGolden ? 32.0 : 26.0) + pulse * 2.5,
+          ),
+          _auraPaint,
+        );
+        _auraPaint.shader = null;
+        canvas.restore();
+      }
 
       final primary = Color(def.primaryColorHex);
       final accent = Color(def.accentColorHex);
@@ -214,54 +267,68 @@ class CropsPainter {
     canvas.restore();
 
     if (crop.isGolden) {
-      final shimmer = 0.72 + 0.28 * math.sin(animTime * 3.8 + pos.x);
-      _goldenHaloPaint.color = Color.fromRGBO(255, 213, 79, 0.44 * shimmer);
+      final shimmer = 0.72 + 0.28 * math.sin(animTime * 3.8 + pos.x + pos.y * 0.4);
+      _goldenHaloPaint.color = Color.fromRGBO(255, 213, 79, 0.48 * shimmer);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx, cy - 6), width: 40, height: 22),
+        Rect.fromCenter(center: Offset(cx, cy - 6), width: 42, height: 23),
         _goldenHaloPaint,
       );
       _ripeSparklePaint.color = Color.fromRGBO(255, 241, 118, shimmer);
       CanvasDrawHelpers.drawStar4(
         canvas,
-        Offset(cx - 10, cy - 26 - shimmer * 3),
-        4.5,
+        Offset(cx - 10, cy - 27 - shimmer * 3.5),
+        4.8,
         _ripeSparklePaint,
         rotation: animTime * 1.4,
       );
       CanvasDrawHelpers.drawStar4(
         canvas,
-        Offset(cx + 9, cy - 22 + shimmer * 2),
-        3.8,
+        Offset(cx + 10, cy - 22 + shimmer * 2.2),
+        4.0,
         _ripeSparklePaint,
         rotation: -animTime * 1.2,
+      );
+      CanvasDrawHelpers.drawStar4(
+        canvas,
+        Offset(cx, cy - 34 - shimmer * 2.0),
+        3.4,
+        _ripeSparklePaint,
+        rotation: animTime * 1.8,
       );
       if (showDetailedMeters) {
         CanvasDrawHelpers.drawFloatingStatusPill(canvas, cx, cy - 36, '✨2×');
       }
     } else if (crop.isRipe) {
-      final pulse = (math.sin(animTime * 3.2 + pos.x) + 1.0) * 0.5;
+      final pulse = (math.sin(animTime * 3.2 + pos.x * 0.8 + pos.y * 0.5) + 1.0) * 0.5;
       _goldenHaloPaint.color = Color.fromRGBO(
         255,
         238,
         88,
-        0.16 + 0.16 * pulse,
+        0.24 + 0.18 * pulse,
       );
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx, cy - 2), width: 34, height: 18),
+        Rect.fromCenter(center: Offset(cx, cy - 2), width: 38, height: 20),
         _goldenHaloPaint,
       );
       _ripeSparklePaint.color = Color.fromRGBO(
         255,
-        245,
+        255,
         157,
-        0.75 + 0.25 * pulse,
+        0.78 + 0.22 * pulse,
       );
       CanvasDrawHelpers.drawStar4(
         canvas,
-        Offset(cx, cy - 30 - pulse * 4.0),
-        4.6 + pulse * 1.6,
+        Offset(cx - 2, cy - 30 - pulse * 4.2),
+        4.8 + pulse * 1.7,
         _ripeSparklePaint,
-        rotation: animTime * 0.9,
+        rotation: animTime * 0.95,
+      );
+      CanvasDrawHelpers.drawStar4(
+        canvas,
+        Offset(cx + 10, cy - 20 + pulse * 2.0),
+        2.8 + (1.0 - pulse) * 1.1,
+        _ripeSparklePaint,
+        rotation: -animTime * 1.1,
       );
     } else if (!crop.isRipe && (crop.isDrooping || (showDetailedMeters && moisture < 0.18))) {
       final dropBob = crop.isDrooping ? math.sin(animTime * 4.2 + pos.x) * 1.8 : 0.0;
@@ -417,13 +484,17 @@ class CropsPainter {
         canvas.drawCircle(Offset(cx + ox - 1.2, cy - 0.5), 1.0, _highlightPaint);
       }
 
-      // Multi-frond feathery carrot fern leaves
+      // Multi-frond feathery carrot fern leaves + delicate budding umbels
       _stemPaint.color = stemDark;
       canvas.drawLine(Offset(cx + ox, cy - 1), Offset(cx + ox - 4 + sway * 0.5, cy - 15 * scale), _stemPaint);
       _stemPaint.color = stemMid;
       canvas.drawLine(Offset(cx + ox, cy - 1), Offset(cx + ox + sway * 0.6, cy - 18 * scale), _stemPaint);
       _stemPaint.color = stemLit;
       canvas.drawLine(Offset(cx + ox, cy - 1), Offset(cx + ox + 4.5 + sway * 0.5, cy - 14 * scale), _stemPaint);
+      if (crop.growth >= 0.42 && crop.growth < 0.68) {
+        _fruitPaint.color = const Color(0xFFFFF8E1);
+        canvas.drawCircle(Offset(cx + ox + sway * 0.6, cy - 18.5 * scale), 1.7, _fruitPaint);
+      }
     }
   }
 
@@ -629,7 +700,17 @@ class CropsPainter {
       _leafContourPaint,
     );
 
-    final pr = 4.8 + crop.growth * 7.6;
+    if (crop.growth >= 0.38 && crop.growth < 0.68) {
+      _fruitPaint.color = const Color(0xFFFFCA28);
+      canvas.drawCircle(Offset(cx - 7 + sway * 0.25, cy - 3), 2.8, _fruitPaint);
+      canvas.drawCircle(Offset(cx + 8 - sway * 0.2, cy - 2), 2.5, _fruitPaint);
+      _fruitPaint.color = const Color(0xFFFFF59D);
+      canvas.drawCircle(Offset(cx - 7 + sway * 0.25, cy - 3.3), 1.3, _fruitPaint);
+    }
+
+    if (crop.growth < 0.52) return;
+
+    final pr = 4.2 + crop.growth * 8.2;
     final pc = Offset(cx, cy - pr * 0.62);
     final baseCol = crop.isRipe ? primary : const Color(0xFF81C784);
     final sideCol = crop.isRipe ? const Color(0xFFD84315) : const Color(0xFF558B2F);

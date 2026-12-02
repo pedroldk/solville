@@ -36,6 +36,11 @@ class LandmarksAndStructuresPainter {
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
+  final Paint _glowStrokePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = 4.5
+    ..color = const Color(0x28FFD54F);
   final Path _arcPath = Path();
 
   static const TextStyle _queueNumTextStyle = TextStyle(
@@ -350,6 +355,10 @@ class LandmarksAndStructuresPainter {
     _fillPaint.color = const Color(0xFFFFD54F);
     canvas.drawRRect(rrect, _fillPaint);
     _strokePaint
+      ..color = const Color(0x88FFFDE7)
+      ..strokeWidth = 1.0;
+    canvas.drawRRect(rrect.deflate(1.2), _strokePaint);
+    _strokePaint
       ..color = const Color(0xFF5D4037)
       ..strokeWidth = 1.8;
     canvas.drawRRect(rrect, _strokePaint);
@@ -429,6 +438,7 @@ class LandmarksAndStructuresPainter {
           ..reset()
           ..moveTo(p0.dx, p0.dy)
           ..quadraticBezierTo(mid.dx, mid.dy, p2.dx, p2.dy);
+        canvas.drawPath(_arcPath, _glowStrokePaint);
         canvas.drawPath(_arcPath, _strokePaint);
 
         // Animated pollen mote gliding along the synergy arc
@@ -436,8 +446,10 @@ class LandmarksAndStructuresPainter {
         final omt = 1.0 - t;
         final px = omt * omt * p0.dx + 2 * omt * t * mid.dx + t * t * p2.dx;
         final py = omt * omt * p0.dy + 2 * omt * t * mid.dy + t * t * p2.dy;
+        _fillPaint.color = const Color(0x55FFD54F);
+        canvas.drawCircle(Offset(px, py), 4.2, _fillPaint);
         _fillPaint.color = const Color(0xFFFFEE58);
-        canvas.drawCircle(Offset(px, py), 2.4, _fillPaint);
+        canvas.drawCircle(Offset(px, py), 2.3, _fillPaint);
       }
     }
     if (bonus > 0.01) {

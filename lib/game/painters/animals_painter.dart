@@ -15,6 +15,45 @@ class AnimalsPainter {
     ..strokeJoin = StrokeJoin.round;
   final Path _path = Path();
 
+  static final RRect _coopBodyRRect = RRect.fromRectAndRadius(
+    Rect.fromCenter(center: const Offset(0, -14), width: 32, height: 21),
+    const Radius.circular(4.5),
+  );
+  static final RRect _coopDoorRRect = RRect.fromRectAndCorners(
+    const Rect.fromLTWH(2, -16, 8, 12),
+    topLeft: const Radius.circular(4),
+    topRight: const Radius.circular(4),
+  );
+  static final RRect _hiveStandRRect = RRect.fromRectAndRadius(
+    Rect.fromCenter(center: const Offset(0, -1), width: 28, height: 6),
+    const Radius.circular(2.5),
+  );
+  static final RRect _hiveLandingRRect = RRect.fromRectAndRadius(
+    Rect.fromCenter(center: const Offset(0, -3.2), width: 11.5, height: 2.8),
+    const Radius.circular(1.2),
+  );
+  static final RRect _hiveEntryRRect = RRect.fromRectAndCorners(
+    const Rect.fromLTWH(-3.5, -10, 7, 7),
+    topLeft: const Radius.circular(3.5),
+    topRight: const Radius.circular(3.5),
+  );
+  static final RRect _honeyPotRRect = RRect.fromRectAndRadius(
+    Rect.fromCenter(center: const Offset(11.5, -1.5), width: 6.5, height: 6.0),
+    const Radius.circular(2.6),
+  );
+  static final RRect _cowTroughRRect = RRect.fromRectAndRadius(
+    Rect.fromCenter(center: const Offset(-17.5, -4), width: 13.5, height: 6.5),
+    const Radius.circular(2.0),
+  );
+  static final RRect _cowPailRRect = RRect.fromRectAndRadius(
+    const Rect.fromLTWH(-20.5, 0.5, 7, 6),
+    const Radius.circular(2),
+  );
+  static final RRect _cowBodyRRect = RRect.fromRectAndRadius(
+    Rect.fromCenter(center: const Offset(-1, -8), width: 25, height: 15),
+    const Radius.circular(7.5),
+  );
+
   void drawHenhouse(
     Canvas canvas,
     double cx,
@@ -46,16 +85,12 @@ class AnimalsPainter {
     canvas.drawLine(const Offset(13, -3), const Offset(13, 3), _strokePaint);
 
     // Slatted cedar coop body
-    final coop = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: const Offset(0, -14), width: 32, height: 21),
-      const Radius.circular(4.5),
-    );
     _fillPaint.color = const Color(0xFFD8A66B);
-    canvas.drawRRect(coop, _fillPaint);
+    canvas.drawRRect(_coopBodyRRect, _fillPaint);
     _strokePaint
       ..color = const Color(0xFF5D4037)
       ..strokeWidth = 1.3;
-    canvas.drawRRect(coop, _strokePaint);
+    canvas.drawRRect(_coopBodyRRect, _strokePaint);
     // Horizontal plank seams
     _strokePaint
       ..color = const Color(0x4D5D4037)
@@ -65,14 +100,7 @@ class AnimalsPainter {
 
     // Dark arched coop door & miniature wooden ramp
     _fillPaint.color = const Color(0xFF3E2723);
-    canvas.drawRRect(
-      RRect.fromRectAndCorners(
-        const Rect.fromLTWH(2, -16, 8, 12),
-        topLeft: const Radius.circular(4),
-        topRight: const Radius.circular(4),
-      ),
-      _fillPaint,
-    );
+    canvas.drawRRect(_coopDoorRRect, _fillPaint);
     _strokePaint
       ..color = const Color(0xFFA16B3B)
       ..strokeWidth = 3.5;
@@ -169,7 +197,11 @@ class AnimalsPainter {
     required bool facingLeft,
   }) {
     final dir = facingLeft ? -1.0 : 1.0;
-    final peck = math.max(0.0, math.sin(time * 3.4 + phase)) * 3.4;
+    final rawPeck = math.max(0.0, math.sin(time * 3.4 + phase));
+    final peck = rawPeck * rawPeck * 3.8;
+    final breath = 1.0 + math.sin(time * 2.8 + phase) * 0.035;
+    final tailWag = math.sin(time * 4.4 + phase) * 1.1;
+    final wingLift = math.sin(time * 5.2 + phase).abs() * 0.7;
 
     canvas.save();
     canvas.translate(x, y);
@@ -183,36 +215,38 @@ class AnimalsPainter {
     canvas.drawLine(const Offset(-1.5, 0), const Offset(-1.5, 2.8), _strokePaint);
     canvas.drawLine(const Offset(1.5, 0), const Offset(1.5, 2.8), _strokePaint);
 
-    // Tail feathers
+    canvas.scale(breath, 2.0 - breath);
+
+    // Wiggling tail feathers
     _path
       ..reset()
       ..moveTo(-dir * 4, -2)
-      ..lineTo(-dir * 8.5, -7)
-      ..lineTo(-dir * 6, -1)
+      ..lineTo(-dir * 8.5, -7 + tailWag)
+      ..lineTo(-dir * 6, -1 + tailWag * 0.3)
       ..close();
     _fillPaint.color = wingColor;
     canvas.drawPath(_path, _fillPaint);
 
-    // Plump oval body + shaded contoured wing
+    // Plump oval body + gently fluttering contoured wing
     _fillPaint.color = bodyColor;
     canvas.drawOval(Rect.fromCenter(center: const Offset(0, -3), width: 11.5, height: 8.5), _fillPaint);
     _fillPaint.color = wingColor;
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(-dir * 1.0, -2.6), width: 6.5, height: 4.5),
+      Rect.fromCenter(center: Offset(-dir * 1.0, -2.6 - wingLift), width: 6.5, height: 4.5),
       _fillPaint,
     );
     _strokePaint
       ..color = const Color(0x555D4037)
       ..strokeWidth = 0.85;
     canvas.drawArc(
-      Rect.fromCenter(center: Offset(-dir * 1.0, -2.5), width: 6.2, height: 4.2),
+      Rect.fromCenter(center: Offset(-dir * 1.0, -2.5 - wingLift), width: 6.2, height: 4.2),
       0.2,
       math.pi * 0.9,
       false,
       _strokePaint,
     );
 
-    // Bobbing head, red comb, wattle, orange beak & glossy eye
+    // Bobbing head, red comb, wattle, orange beak & blinking eye
     final hx = dir * 4.5;
     final hy = -6.0 + peck;
     _fillPaint.color = bodyColor;
@@ -234,8 +268,16 @@ class AnimalsPainter {
     _fillPaint.color = const Color(0xFFFF9800);
     canvas.drawPath(_path, _fillPaint);
 
-    _fillPaint.color = const Color(0xFF3E2723);
-    canvas.drawCircle(Offset(hx + dir * 1.3, hy - 0.8), 0.9, _fillPaint);
+    final isBlinking = ((time + phase) % 3.8) > 3.65;
+    if (isBlinking) {
+      _strokePaint
+        ..color = const Color(0xFF3E2723)
+        ..strokeWidth = 0.9;
+      canvas.drawLine(Offset(hx + dir * 0.6, hy - 0.8), Offset(hx + dir * 2.0, hy - 0.8), _strokePaint);
+    } else {
+      _fillPaint.color = const Color(0xFF3E2723);
+      canvas.drawCircle(Offset(hx + dir * 1.3, hy - 0.8), 0.9, _fillPaint);
+    }
 
     canvas.restore();
   }
@@ -266,13 +308,7 @@ class AnimalsPainter {
     canvas.drawCircle(const Offset(13, 1), 2.0, _fillPaint);
 
     _fillPaint.color = const Color(0xFF6D4C41);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: const Offset(0, -1), width: 28, height: 6),
-        const Radius.circular(2.5),
-      ),
-      _fillPaint,
-    );
+    canvas.drawRRect(_hiveStandRRect, _fillPaint);
 
     // 3-tier woven honey-straw skep with sunlit highlights
     for (var i = 0; i < 3; i++) {
@@ -303,36 +339,17 @@ class AnimalsPainter {
 
     // Timber landing board ledge
     _fillPaint.color = const Color(0xFF8D6E63);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: const Offset(0, -3.2), width: 11.5, height: 2.8),
-        const Radius.circular(1.2),
-      ),
-      _fillPaint,
-    );
+    canvas.drawRRect(_hiveLandingRRect, _fillPaint);
 
     _fillPaint.color = const Color(0xFF3E2723);
-    canvas.drawRRect(
-      RRect.fromRectAndCorners(
-        const Rect.fromLTWH(-3.5, -10, 7, 7),
-        topLeft: const Radius.circular(3.5),
-        topRight: const Radius.circular(3.5),
-      ),
-      _fillPaint,
-    );
+    canvas.drawRRect(_hiveEntryRRect, _fillPaint);
     _fillPaint.color = const Color(0xFFFFA000);
     canvas.drawCircle(const Offset(0, -4), 1.8, _fillPaint);
 
     // Miniature terracotta honey pot on clover stand when honey crates are ready
     if ((state?.readyCrates ?? 0) > 0) {
       _fillPaint.color = const Color(0xFFD84315);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: const Offset(11.5, -1.5), width: 6.5, height: 6.0),
-          const Radius.circular(2.6),
-        ),
-        _fillPaint,
-      );
+      canvas.drawRRect(_honeyPotRRect, _fillPaint);
       _fillPaint.color = const Color(0xFFFFCA28);
       canvas.drawOval(Rect.fromCenter(center: const Offset(11.5, -4.2), width: 5.8, height: 2.4), _fillPaint);
       _fillPaint.color = const Color(0xFFFFF8E1);
@@ -432,13 +449,7 @@ class AnimalsPainter {
 
     // Timber feeding hay trough & wooden water pail in corner
     _fillPaint.color = const Color(0xFF6D4C41);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: const Offset(-17.5, -4), width: 13.5, height: 6.5),
-        const Radius.circular(2.0),
-      ),
-      _fillPaint,
-    );
+    canvas.drawRRect(_cowTroughRRect, _fillPaint);
     _fillPaint.color = const Color(0xFFFFD54F);
     canvas.drawOval(Rect.fromCenter(center: const Offset(-17.5, -6), width: 11.5, height: 5.5), _fillPaint);
     _strokePaint
@@ -447,10 +458,7 @@ class AnimalsPainter {
     canvas.drawLine(const Offset(-21, -6.5), const Offset(-15, -5.5), _strokePaint);
     canvas.drawLine(const Offset(-19, -7.2), const Offset(-14, -6.5), _strokePaint);
     _fillPaint.color = const Color(0xFF795548);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(-20.5, 0.5, 7, 6), const Radius.circular(2)),
-      _fillPaint,
-    );
+    canvas.drawRRect(_cowPailRRect, _fillPaint);
     _fillPaint.color = const Color(0xFF4FC3F7);
     canvas.drawOval(Rect.fromCenter(center: const Offset(-17.0, 1.0), width: 5.5, height: 2.5), _fillPaint);
 
@@ -506,8 +514,13 @@ class AnimalsPainter {
 
   void _drawDetailedCow(Canvas canvas, double time) {
     final sway = math.sin(time * 1.25) * 1.8;
-    final graze = math.max(0.0, math.sin(time * 1.9)) * 2.2;
-    final tailWag = math.sin(time * 4.5) * 2.5;
+    final rawGraze = math.max(0.0, math.sin(time * 1.9));
+    final graze = rawGraze * rawGraze * 2.6;
+    final tailWag = math.sin(time * 4.5) * 2.8;
+    final breath = 1.0 + math.sin(time * 2.2) * 0.03;
+    final earWiggleL = math.sin(time * 4.8) * 1.1;
+    final earWiggleR = math.sin(time * 4.8 + 1.1) * 1.1;
+    final chewWobble = rawGraze > 0.2 ? math.sin(time * 10.5) * 0.55 : 0.0;
 
     canvas.save();
     canvas.translate(2 + sway, -3);
@@ -516,13 +529,17 @@ class AnimalsPainter {
     _fillPaint.color = const Color(0x36000000);
     canvas.drawOval(Rect.fromCenter(center: const Offset(0, 4.5), width: 28, height: 11), _fillPaint);
 
-    // Swishing tail
+    // Curved swishing tail
+    _path
+      ..reset()
+      ..moveTo(-12, -8)
+      ..quadraticBezierTo(-15.5, -5 + tailWag * 0.2, -16, -2 + tailWag * 0.45);
     _strokePaint
       ..color = const Color(0xFF5D4037)
       ..strokeWidth = 1.6;
-    canvas.drawLine(const Offset(-12, -8), Offset(-16, -2 + tailWag * 0.4), _strokePaint);
+    canvas.drawPath(_path, _strokePaint);
     _fillPaint.color = const Color(0xFF3E2723);
-    canvas.drawCircle(Offset(-16, -1.5 + tailWag * 0.4), 1.8, _fillPaint);
+    canvas.drawCircle(Offset(-16, -1.5 + tailWag * 0.45), 1.9, _fillPaint);
 
     // Articulated cream legs with dark hooves
     _strokePaint
@@ -537,32 +554,33 @@ class AnimalsPainter {
       canvas.drawCircle(Offset(lx, lx == -8 || lx == 9 ? 3.8 : 4.2), 1.6, _fillPaint);
     }
 
-    // Creamy-white shaded torso
-    final bodyRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: const Offset(-1, -8), width: 25, height: 15),
-      const Radius.circular(7.5),
-    );
+    // Creamy-white shaded torso with gentle breathing expansion
+    canvas.save();
+    canvas.translate(-1, -8);
+    canvas.scale(breath, 2.0 - breath);
+    canvas.translate(1, 8);
     _fillPaint.color = const Color(0xFFFFFDF9);
-    canvas.drawRRect(bodyRect, _fillPaint);
+    canvas.drawRRect(_cowBodyRRect, _fillPaint);
     _strokePaint
       ..color = const Color(0x666D4C41)
       ..strokeWidth = 1.1;
-    canvas.drawRRect(bodyRect, _strokePaint);
+    canvas.drawRRect(_cowBodyRRect, _strokePaint);
 
     // Chocolate dairy cow patches
     _fillPaint.color = const Color(0xFF4E342E);
     canvas.drawOval(Rect.fromCenter(center: const Offset(-6, -10), width: 7.5, height: 6.0), _fillPaint);
     canvas.drawOval(Rect.fromCenter(center: const Offset(3, -6.5), width: 6.5, height: 5.5), _fillPaint);
+    canvas.restore();
 
-    // Head, ears, tiny curved horns, eyes & rosy pink muzzle
+    // Head, wiggling ears, tiny curved horns, blinking eyes & rosy pink muzzle
     final hx = 12.0;
     final hy = -12.0 + graze;
     _fillPaint.color = const Color(0xFF4E342E);
-    canvas.drawOval(Rect.fromCenter(center: Offset(hx - 4.5, hy - 3.5), width: 4.5, height: 3.0), _fillPaint);
-    canvas.drawOval(Rect.fromCenter(center: Offset(hx + 4.5, hy - 3.5), width: 4.5, height: 3.0), _fillPaint);
+    canvas.drawOval(Rect.fromCenter(center: Offset(hx - 4.5, hy - 3.5 + earWiggleL), width: 4.5, height: 3.0), _fillPaint);
+    canvas.drawOval(Rect.fromCenter(center: Offset(hx + 4.5, hy - 3.5 + earWiggleR), width: 4.5, height: 3.0), _fillPaint);
     _fillPaint.color = const Color(0xFFF8BBD0);
-    canvas.drawOval(Rect.fromCenter(center: Offset(hx - 4.4, hy - 3.4), width: 2.6, height: 1.5), _fillPaint);
-    canvas.drawOval(Rect.fromCenter(center: Offset(hx + 4.4, hy - 3.4), width: 2.6, height: 1.5), _fillPaint);
+    canvas.drawOval(Rect.fromCenter(center: Offset(hx - 4.4, hy - 3.4 + earWiggleL), width: 2.6, height: 1.5), _fillPaint);
+    canvas.drawOval(Rect.fromCenter(center: Offset(hx + 4.4, hy - 3.4 + earWiggleR), width: 2.6, height: 1.5), _fillPaint);
 
     _fillPaint.color = const Color(0xFFFFFDF9);
     canvas.drawCircle(Offset(hx, hy), 6.2, _fillPaint);
@@ -572,20 +590,28 @@ class AnimalsPainter {
     canvas.drawCircle(Offset(hx - 3.2, hy - 5.4), 1.8, _fillPaint);
     canvas.drawCircle(Offset(hx + 3.2, hy - 5.4), 1.8, _fillPaint);
 
-    // Expressive eyes with warm catchlights
-    _fillPaint.color = const Color(0xFF261412);
-    canvas.drawCircle(Offset(hx - 2.0, hy - 1.2), 1.15, _fillPaint);
-    canvas.drawCircle(Offset(hx + 2.4, hy - 1.2), 1.15, _fillPaint);
-    _fillPaint.color = const Color(0xFFFFFFFF);
-    canvas.drawCircle(Offset(hx - 2.3, hy - 1.5), 0.42, _fillPaint);
-    canvas.drawCircle(Offset(hx + 2.1, hy - 1.5), 0.42, _fillPaint);
+    // Expressive eyes with warm catchlights & occasional cozy blink
+    if ((time % 4.6) > 4.45) {
+      _strokePaint
+        ..color = const Color(0xFF261412)
+        ..strokeWidth = 1.0;
+      canvas.drawLine(Offset(hx - 3.0, hy - 1.2), Offset(hx - 1.0, hy - 1.2), _strokePaint);
+      canvas.drawLine(Offset(hx + 1.4, hy - 1.2), Offset(hx + 3.4, hy - 1.2), _strokePaint);
+    } else {
+      _fillPaint.color = const Color(0xFF261412);
+      canvas.drawCircle(Offset(hx - 2.0, hy - 1.2), 1.15, _fillPaint);
+      canvas.drawCircle(Offset(hx + 2.4, hy - 1.2), 1.15, _fillPaint);
+      _fillPaint.color = const Color(0xFFFFFFFF);
+      canvas.drawCircle(Offset(hx - 2.3, hy - 1.5), 0.42, _fillPaint);
+      canvas.drawCircle(Offset(hx + 2.1, hy - 1.5), 0.42, _fillPaint);
+    }
 
-    // Soft pink muzzle
+    // Soft pink muzzle with subtle chewing wobble
     _fillPaint.color = const Color(0xFFF48FB1);
-    canvas.drawOval(Rect.fromCenter(center: Offset(hx + 0.5, hy + 2.4), width: 8.5, height: 5.0), _fillPaint);
+    canvas.drawOval(Rect.fromCenter(center: Offset(hx + 0.5 + chewWobble, hy + 2.4), width: 8.5, height: 5.0), _fillPaint);
     _fillPaint.color = const Color(0xFFAD1457);
-    canvas.drawCircle(Offset(hx - 1.2, hy + 2.2), 0.75, _fillPaint);
-    canvas.drawCircle(Offset(hx + 2.2, hy + 2.2), 0.75, _fillPaint);
+    canvas.drawCircle(Offset(hx - 1.2 + chewWobble, hy + 2.2), 0.75, _fillPaint);
+    canvas.drawCircle(Offset(hx + 2.2 + chewWobble, hy + 2.2), 0.75, _fillPaint);
 
     canvas.restore();
   }

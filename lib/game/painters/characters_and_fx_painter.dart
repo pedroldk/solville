@@ -96,6 +96,36 @@ class CharactersAndFxPainter {
     ..strokeWidth = 1.6
     ..strokeCap = StrokeCap.round;
 
+  static final RRect _waterCanRRect = RRect.fromRectAndRadius(
+    const Rect.fromLTWH(-4, -3, 7.5, 6),
+    const Radius.circular(2),
+  );
+  static Shader? _fireflyGlowShader;
+  static Shader? _starGlowShader;
+
+  static void _ensureShaders() {
+    _fireflyGlowShader ??= Gradient.radial(
+      Offset.zero,
+      12.0,
+      const <Color>[
+        Color(0x99FFEE58),
+        Color(0x44FFD54F),
+        Color(0x00FFD54F),
+      ],
+      const <double>[0.0, 0.45, 1.0],
+    );
+    _starGlowShader ??= Gradient.radial(
+      Offset.zero,
+      9.0,
+      const <Color>[
+        Color(0x66FFF176),
+        Color(0x22FFD54F),
+        Color(0x00FFD54F),
+      ],
+      const <double>[0.0, 0.5, 1.0],
+    );
+  }
+
   static const TextStyle _villagerCravingStyle = TextStyle(
     color: Color(0xFF3E2723),
     fontSize: 11,
@@ -207,8 +237,11 @@ class CharactersAndFxPainter {
     final workSquash = farmer.workTimer > 0
         ? math.sin(farmer.workTimer * 15.0) * 0.065
         : 0.0;
-    final sx = 1.0 + workSquash;
-    final sy = 1.0 - workSquash;
+    final idleBreath = (!isMoving && farmer.workTimer <= 0.01)
+        ? math.sin(animTime * 2.4) * 0.022
+        : 0.0;
+    final sx = 1.0 + workSquash + idleBreath;
+    final sy = 1.0 - workSquash - idleBreath * 0.6;
 
     canvas.save();
     canvas.translate(cx, cy);
@@ -319,32 +352,64 @@ class CharactersAndFxPainter {
       _strokePaint,
     );
 
-    // Live swinging held tool prop during active work animation
+    // Live swinging held tool prop + watering / swing arc visuals during active work
     if (farmer.workTimer > 0.01 && farmer.lastActionEmoji != null) {
       final kind = _actionKindForWorkEmoji(farmer.lastActionEmoji!);
-      final swing = math.sin(farmer.workTimer * 18.0) * 0.45 * dirSign;
+      final swing = math.sin(farmer.workTimer * 18.0) * 0.48 * dirSign;
+      final arcAlpha = (farmer.workTimer / 0.35).clamp(0.25, 1.0);
       canvas.save();
       canvas.translate(dirSign * 10.5, -11.0 - bob);
       canvas.rotate(swing);
       switch (kind) {
         case ActionKind.water:
+          // Copper watering can + pouring spout + arcing droplet stream
           _fillPaint.color = const Color(0xFFE69148);
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(
-              const Rect.fromLTWH(-4, -3, 7.5, 6),
-              const Radius.circular(2),
-            ),
-            _fillPaint,
-          );
+          canvas.drawRRect(_waterCanRRect, _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFF5D4037)
+            ..strokeWidth = 1.0;
+          canvas.drawRRect(_waterCanRRect, _strokePaint);
           _strokePaint
             ..color = const Color(0xFFD87A32)
-            ..strokeWidth = 1.6;
+            ..strokeWidth = 1.8;
           canvas.drawLine(Offset(dirSign * 2, -1), Offset(dirSign * 8, -4.5), _strokePaint);
-          _fillPaint.color = const Color(0xFF4FC3F7);
-          canvas.drawCircle(Offset(dirSign * 9.5, -2.5), 1.2, _fillPaint);
-          canvas.drawCircle(Offset(dirSign * 10.5, 0.2), 1.0, _fillPaint);
+          // Graceful arcing water stream + animated falling droplets
+          _shapePath
+            ..reset()
+            ..moveTo(dirSign * 8.2, -4.5)
+            ..quadraticBezierTo(dirSign * 14.5, -6.0, dirSign * 18.0, 5.5);
+          _strokePaint
+            ..color = Color.fromRGBO(79, 195, 247, 0.72 * arcAlpha)
+            ..strokeWidth = 1.6;
+          canvas.drawPath(_shapePath, _strokePaint);
+          for (var d = 0; d < 3; d++) {
+            final dp = (animTime * 4.5 + d * 0.33) % 1.0;
+            final omt = 1.0 - dp;
+            final dx = omt * omt * (dirSign * 8.2) + 2 * omt * dp * (dirSign * 14.5) + dp * dp * (dirSign * 18.0);
+            final dy = omt * omt * (-4.5) + 2 * omt * dp * (-6.0) + dp * dp * (5.5);
+            _fillPaint.color = const Color(0xFF81D4FA);
+            canvas.drawCircle(Offset(dx, dy), 1.35, _fillPaint);
+          }
+          _strokePaint
+            ..color = Color.fromRGBO(179, 229, 252, 0.65 * arcAlpha)
+            ..strokeWidth = 1.1;
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset(dirSign * 18.0, 6.2), width: 7.5, height: 3.4),
+            _strokePaint,
+          );
         case ActionKind.dig:
         case ActionKind.removeStructure:
+          // Crisp tool-swing swoosh arc + wooden-handle silver spade
+          _strokePaint
+            ..color = Color.fromRGBO(255, 248, 225, 0.65 * arcAlpha)
+            ..strokeWidth = 2.4;
+          canvas.drawArc(
+            Rect.fromCenter(center: Offset.zero, width: 22, height: 22),
+            dirSign > 0 ? -1.45 : math.pi + 0.15,
+            1.35,
+            false,
+            _strokePaint,
+          );
           _strokePaint
             ..color = const Color(0xFF8D6E63)
             ..strokeWidth = 2.0;
@@ -355,6 +420,17 @@ class CharactersAndFxPainter {
             _fillPaint,
           );
         case ActionKind.placeBuild:
+          // Crisp builder hammer swoosh arc
+          _strokePaint
+            ..color = Color.fromRGBO(255, 224, 130, 0.68 * arcAlpha)
+            ..strokeWidth = 2.4;
+          canvas.drawArc(
+            Rect.fromCenter(center: Offset.zero, width: 20, height: 20),
+            dirSign > 0 ? -1.4 : math.pi + 0.1,
+            1.3,
+            false,
+            _strokePaint,
+          );
           _strokePaint
             ..color = const Color(0xFF8D6E63)
             ..strokeWidth = 2.0;
@@ -368,10 +444,19 @@ class CharactersAndFxPainter {
             _fillPaint,
           );
         default:
+          // Warm harvest/plant basket & sparkle flourish
           _fillPaint.color = const Color(0xFFD7A86E);
           canvas.drawOval(
             Rect.fromCenter(center: Offset(dirSign * 2.5, -3.0), width: 6.5, height: 5.0),
             _fillPaint,
+          );
+          _fillPaint.color = Color.fromRGBO(255, 238, 88, 0.85 * arcAlpha);
+          CanvasDrawHelpers.drawStar4(
+            canvas,
+            Offset(dirSign * 6.5, -6.5),
+            3.2,
+            _fillPaint,
+            rotation: animTime * 2.5,
           );
       }
       canvas.restore();
@@ -438,7 +523,7 @@ class CharactersAndFxPainter {
     final isWalking = villager.pauseTimer <= 0;
     final walkBob = isWalking
         ? math.sin(animTime * 5.0 + villager.gx * 2.0).abs() * 2.2
-        : 0.0;
+        : math.sin(animTime * 2.2 + villager.variant * 1.3) * 0.45;
     final happyHop = villager.heartTimer > 0.0
         ? math.sin(villager.heartTimer * 10.0).abs() * 3.8
         : 0.0;
@@ -634,6 +719,7 @@ class CharactersAndFxPainter {
   }
 
   void drawFloatingVfx(Canvas canvas, List<FloatingVfx> effects) {
+    _ensureShaders();
     for (var i = 0; i < effects.length; i++) {
       final fx = effects[i];
       final t = (fx.life / fx.maxLife).clamp(0.0, 1.0);
@@ -651,7 +737,7 @@ class CharactersAndFxPainter {
         case ParticleShape.ring:
           final radius = fx.size * (1.85 - t * 0.85);
           _strokePaint
-            ..color = fx.color.withValues(alpha: t * 0.68)
+            ..color = fx.color.withValues(alpha: t * 0.72)
             ..strokeWidth = 2.4;
           canvas.drawOval(
             Rect.fromCenter(
@@ -661,7 +747,27 @@ class CharactersAndFxPainter {
             ),
             _strokePaint,
           );
+          if (t < 0.85) {
+            final innerRadius = radius * 0.65;
+            _strokePaint
+              ..color = fx.color.withValues(alpha: t * 0.36)
+              ..strokeWidth = 1.4;
+            canvas.drawOval(
+              Rect.fromCenter(
+                center: Offset(fx.x, fx.y),
+                width: innerRadius * 2.0,
+                height: innerRadius,
+              ),
+              _strokePaint,
+            );
+          }
         case ParticleShape.star4:
+          canvas.save();
+          canvas.translate(fx.x, fx.y);
+          _fillPaint.shader = _starGlowShader;
+          canvas.drawCircle(Offset.zero, fx.size * 1.9, _fillPaint);
+          _fillPaint.shader = null;
+          canvas.restore();
           _fillPaint.color = fx.color.withValues(alpha: t);
           CanvasDrawHelpers.drawStar4(
             canvas,
@@ -680,6 +786,8 @@ class CharactersAndFxPainter {
             ..quadraticBezierTo(fx.x - r * 1.1, fx.y + r * 0.3, fx.x, fx.y - r * 1.35)
             ..close();
           canvas.drawPath(_shapePath, _fillPaint);
+          _fillPaint.color = Color.fromRGBO(255, 255, 255, 0.75 * t);
+          canvas.drawCircle(Offset(fx.x - r * 0.25, fx.y + r * 0.15), r * 0.22, _fillPaint);
         case ParticleShape.leaf:
         case ParticleShape.petal:
           _fillPaint.color = fx.color.withValues(alpha: t);
@@ -694,20 +802,33 @@ class CharactersAndFxPainter {
             ),
             _fillPaint,
           );
+          _fillPaint.color = Color.fromRGBO(255, 255, 255, 0.32 * t);
+          canvas.drawOval(
+            Rect.fromCenter(
+              center: Offset(-fx.size * 0.18, -fx.size * 0.10),
+              width: fx.size * 0.9,
+              height: fx.size * 0.42,
+            ),
+            _fillPaint,
+          );
           canvas.restore();
         case ParticleShape.clod:
           _fillPaint.color = fx.color.withValues(alpha: t);
+          final cw = fx.size * (0.55 + 0.55 * t);
+          final ch = fx.size * (0.45 + 0.45 * t);
           canvas.drawRRect(
             RRect.fromRectAndRadius(
               Rect.fromCenter(
                 center: Offset(fx.x, fx.y),
-                width: fx.size * (0.55 + 0.55 * t),
-                height: fx.size * (0.45 + 0.45 * t),
+                width: cw,
+                height: ch,
               ),
               const Radius.circular(1.4),
             ),
             _fillPaint,
           );
+          _fillPaint.color = Color.fromRGBO(255, 224, 178, 0.40 * t);
+          canvas.drawCircle(Offset(fx.x - cw * 0.18, fx.y - ch * 0.18), cw * 0.16, _fillPaint);
         case ParticleShape.smoke:
         case ParticleShape.circle:
           _fillPaint.color = fx.color.withValues(alpha: t);
@@ -763,6 +884,7 @@ class CharactersAndFxPainter {
 
     // Golden twilight fireflies as evening settles over Solville
     if (dayProgress > 0.60) {
+      _ensureShaders();
       final duskAlpha = ((dayProgress - 0.60) / 0.35).clamp(0.0, 1.0);
       for (var f = 0; f < 10; f++) {
         final gx =
@@ -776,25 +898,18 @@ class CharactersAndFxPainter {
         final w = iso.gridToWorld(gx, gy, gz: 0.9);
         final blink = (math.sin(animTime * 2.3 + f * 1.9) + 1.0) * 0.5;
         final center = Offset(w.x, w.y);
-        _fillPaint.color = Color.fromRGBO(
-          255,
-          224,
-          130,
-          0.16 * blink * duskAlpha,
-        );
-        canvas.drawCircle(center, 11.0, _fillPaint);
-        _fillPaint.color = Color.fromRGBO(
-          255,
-          238,
-          88,
-          0.36 * blink * duskAlpha,
-        );
-        canvas.drawCircle(center, 6.2, _fillPaint);
+        canvas.save();
+        canvas.translate(center.dx, center.dy);
+        _fillPaint.shader = _fireflyGlowShader;
+        _fillPaint.color = Color.fromRGBO(255, 255, 255, blink * duskAlpha);
+        canvas.drawCircle(Offset.zero, 12.0 * (0.75 + 0.35 * blink), _fillPaint);
+        _fillPaint.shader = null;
+        canvas.restore();
         _fillPaint.color = Color.fromRGBO(
           255,
           255,
           210,
-          0.92 * blink * duskAlpha,
+          0.94 * blink * duskAlpha,
         );
         canvas.drawCircle(center, 2.2, _fillPaint);
       }
@@ -838,6 +953,10 @@ class CharactersAndFxPainter {
         Rect.fromCenter(center: Offset(pos.dx + flap * 0.45, pos.dy + 2.2), width: flap * 0.85, height: 4.0),
         _fillPaint,
       );
+      // Delicate wing accent spots
+      _fillPaint.color = const Color(0xAAFFFDE7);
+      canvas.drawCircle(Offset(pos.dx - flap * 0.62, pos.dy - 1.3), 1.0, _fillPaint);
+      canvas.drawCircle(Offset(pos.dx + flap * 0.62, pos.dy - 1.3), 1.0, _fillPaint);
       // Slim dark thorax
       _strokePaint
         ..color = const Color(0xFF4E342E)
@@ -960,19 +1079,21 @@ class CharactersAndFxPainter {
 
     switch (event.type) {
       case SimEventType.dig:
-        for (var i = 0; i < 8; i++) {
+        for (var i = 0; i < 10; i++) {
           pool.add(
             FloatingVfx(
               x: world.x + (rng.nextDouble() - 0.5) * 18,
               y: world.y - 2,
-              vx: (rng.nextDouble() - 0.5) * 48,
-              vy: -36 - rng.nextDouble() * 26,
-              ay: 150.0,
+              vx: (rng.nextDouble() - 0.5) * 54,
+              vy: -38 - rng.nextDouble() * 28,
+              ay: 155.0,
+              angle: rng.nextDouble() * math.pi,
+              angularVelocity: (rng.nextDouble() - 0.5) * 7.0,
               color: i.isEven
                   ? const Color(0xFF795548)
                   : const Color(0xFFA16B3B),
-              maxLife: 0.48,
-              size: 4.0,
+              maxLife: 0.52,
+              size: 3.6 + rng.nextDouble() * 1.4,
               shape: ParticleShape.clod,
             ),
           );
@@ -986,22 +1107,24 @@ class CharactersAndFxPainter {
             vx: 0,
             vy: 0,
             color: const Color(0xFF4FC3F7),
-            maxLife: 0.45,
-            size: 16.0,
+            maxLife: 0.48,
+            size: 18.0,
             isRing: true,
           ),
         );
-        for (var i = 0; i < 9; i++) {
+        for (var i = 0; i < 11; i++) {
           pool.add(
             FloatingVfx(
               x: world.x + (rng.nextDouble() - 0.5) * 20,
               y: world.y - 8,
-              vx: (rng.nextDouble() - 0.5) * 46,
-              vy: -34 - rng.nextDouble() * 24,
-              ay: 130.0,
-              color: const Color(0xFF4FC3F7),
-              maxLife: 0.54,
-              size: 3.6,
+              vx: (rng.nextDouble() - 0.5) * 50,
+              vy: -36 - rng.nextDouble() * 26,
+              ay: 135.0,
+              color: i % 3 == 0
+                  ? const Color(0xFF81D4FA)
+                  : const Color(0xFF4FC3F7),
+              maxLife: 0.56,
+              size: 3.8,
               shape: ParticleShape.droplet,
             ),
           );
@@ -1043,21 +1166,33 @@ class CharactersAndFxPainter {
           );
         }
       case SimEventType.harvest:
-        for (var i = 0; i < 10; i++) {
+        pool.add(
+          FloatingVfx(
+            x: world.x,
+            y: world.y - 4,
+            vx: 0,
+            vy: 0,
+            color: const Color(0xFFFFE082),
+            maxLife: 0.52,
+            size: 20.0,
+            isRing: true,
+          ),
+        );
+        for (var i = 0; i < 12; i++) {
           pool.add(
             FloatingVfx(
               x: world.x + (rng.nextDouble() - 0.5) * 24,
               y: world.y - 12,
-              vx: (rng.nextDouble() - 0.5) * 52,
-              vy: -38 - rng.nextDouble() * 30,
+              vx: (rng.nextDouble() - 0.5) * 56,
+              vy: -40 - rng.nextDouble() * 32,
               ay: 45.0,
               angle: rng.nextDouble() * math.pi,
               angularVelocity: (rng.nextDouble() - 0.5) * 7.0,
               color: i.isEven
                   ? const Color(0xFFFFEE58)
                   : const Color(0xFF81C784),
-              maxLife: 0.68,
-              size: 4.2,
+              maxLife: 0.72,
+              size: 4.4,
               shape: i.isEven ? ParticleShape.star4 : ParticleShape.leaf,
             ),
           );
@@ -1088,21 +1223,21 @@ class CharactersAndFxPainter {
             isRing: true,
           ),
         );
-        for (var i = 0; i < 16; i++) {
+        for (var i = 0; i < 18; i++) {
           pool.add(
             FloatingVfx(
               x: world.x + (rng.nextDouble() - 0.5) * 28,
               y: world.y - 18,
-              vx: (rng.nextDouble() - 0.5) * 70,
-              vy: -44 - rng.nextDouble() * 34,
+              vx: (rng.nextDouble() - 0.5) * 74,
+              vy: -46 - rng.nextDouble() * 36,
               ay: 40.0,
               angle: rng.nextDouble() * math.pi,
               angularVelocity: (rng.nextDouble() - 0.5) * 8.0,
               color: i.isEven
                   ? const Color(0xFFFFCA28)
                   : const Color(0xFFFF80AB),
-              maxLife: 0.92,
-              size: 4.8,
+              maxLife: 0.94,
+              size: 5.0,
               shape: i.isEven ? ParticleShape.star4 : ParticleShape.petal,
             ),
           );
