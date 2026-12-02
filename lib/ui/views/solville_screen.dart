@@ -43,6 +43,9 @@ class _SolvilleScreenState extends State<SolvilleScreen>
   late final SolvilleGame _game;
   late bool _questPinCollapsed;
   bool _isDayStatsOpen = false;
+  final ValueNotifier<bool> _isTrayOpenNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<int> _dismissTrayNotifier = ValueNotifier<int>(0);
+  AppLocalizations? _lastSyncedL10n;
 
   void _handleTutorialReplayed() {
     if (mounted) {
@@ -50,10 +53,28 @@ class _SolvilleScreenState extends State<SolvilleScreen>
     }
   }
 
+  void _dismissTray() {
+    if (!_isTrayOpenNotifier.value) return;
+    _dismissTrayNotifier.value++;
+    _isTrayOpenNotifier.value = false;
+  }
+
+  bool _handleGlobalKeyEvent(KeyEvent event) {
+    if (!mounted || event is! KeyDownEvent) return false;
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        _isTrayOpenNotifier.value &&
+        (ModalRoute.of(context)?.isCurrent ?? true)) {
+      _dismissTray();
+      return true;
+    }
+    return false;
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvent);
     _questPinCollapsed =
         !widget.controller.state.isOnboardingActive &&
         widget.controller.state.claimedQuestsCount >= 3;
@@ -67,6 +88,9 @@ class _SolvilleScreenState extends State<SolvilleScreen>
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvent);
+    _isTrayOpenNotifier.dispose();
+    _dismissTrayNotifier.dispose();
     if (identical(widget.controller.onRequestOpenMarketModal, _openMarket)) {
       widget.controller.onRequestOpenMarketModal = null;
     }
@@ -130,6 +154,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
   void _openShop() => _openShopTab(0);
 
   void _openShopTab(int initialTab) {
+    _dismissTray();
     widget.controller.notifyUserGestureForAudio();
     showDialog<void>(
       context: context,
@@ -142,6 +167,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
   }
 
   void _openMarket() {
+    _dismissTray();
     widget.controller.notifyUserGestureForAudio();
     showDialog<void>(
       context: context,
@@ -151,6 +177,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
   }
 
   void _openTrophies() {
+    _dismissTray();
     widget.controller.notifyUserGestureForAudio();
     showDialog<void>(
       context: context,
@@ -160,6 +187,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
   }
 
   void _openAudioAndHomestead() {
+    _dismissTray();
     widget.controller.notifyUserGestureForAudio();
     showDialog<void>(
       context: context,
@@ -169,6 +197,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
   }
 
   void _openHelp() {
+    _dismissTray();
     widget.controller.notifyUserGestureForAudio();
     showDialog<void>(
       context: context,
@@ -178,6 +207,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
   }
 
   void _openSunPass() {
+    _dismissTray();
     widget.controller.notifyUserGestureForAudio();
     showDialog<void>(
       context: context,
@@ -188,6 +218,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
 
   void _openDayStats() {
     if (!mounted || _isDayStatsOpen) return;
+    _dismissTray();
     _isDayStatsOpen = true;
     widget.controller.notifyUserGestureForAudio();
     final wasAlreadyPaused = widget.controller.isPaused;
@@ -223,13 +254,28 @@ class _SolvilleScreenState extends State<SolvilleScreen>
             // 1. 2.5D Isometric Flame Diorama isolated in its own RepaintBoundary
             RepaintBoundary(child: GameViewportSurface(game: _game)),
 
-            // 2. Safe-area responsive HUD overlays isolated in RepaintBoundary
+            // 1b. Tap-outside-to-dismiss barrier active only when a dock tray is open
+            ValueListenableBuilder<bool>(
+              valueListenable: _isTrayOpenNotifier,
+              builder: (context, isTrayOpen, _) {
+                if (!isTrayOpen) return const SizedBox.shrink();
+                return Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _dismissTray,
+                  ),
+                );
+              },
+            ),
+
+            // 2. Safe-area responsive HUD overlays with separate top/bottom RepaintBoundaries
             SafeArea(
-              child: RepaintBoundary(
-                child: ListenableBuilder(
-                  listenable: widget.controller,
-                  builder: (context, _) {
-                    final l10n = AppLocalizations.of(context);
+              child: ListenableBuilder(
+                listenable: widget.controller,
+                builder: (context, _) {
+                  final l10n = AppLocalizations.of(context);
+                  if (!identical(_lastSyncedL10n, l10n)) {
+                    _lastSyncedL10n = l10n;
                     widget.controller.syncLocalizedWorldLabels(
                       spotlightHarvest: l10n.spotlightHarvest,
                       spotlightSell: l10n.spotlightSell,
@@ -241,6 +287,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
                       landmarkRefill: l10n.landmarkRefillPill,
                       landmarkBarn: l10n.landmarkBarnPill,
                     );
+                  }
                     final toastData = widget.controller.toast;
                     final toast = toastData != null
                         ? l10n.resolveToast(toastData)
@@ -329,9 +376,11 @@ class _SolvilleScreenState extends State<SolvilleScreen>
                             color: Colors.transparent,
                             borderRadius: BorderRadius.circular(radius),
                             clipBehavior: Clip.antiAlias,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                            child: Stack(
                               children: <Widget>[
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
                                 Flexible(
                                   child: InkWell(
                                     onTap: () => widget.controller
@@ -509,14 +558,36 @@ class _SolvilleScreenState extends State<SolvilleScreen>
                                     right: compact ? 5 : 7,
                                   ),
                                   child: SolvilleIconButton(
+                                    tooltip: l10n.hudHideExtra,
                                     tone: SolvilleButtonTone.cream,
                                     icon: Icons.expand_less_rounded,
-                                    size: compact ? 26 : 30,
+                                    size: compact ? 28 : 30,
                                     iconSize: compact ? 15 : 17,
-                                    borderRadius: compact ? 13 : 15,
+                                    borderRadius: compact ? 14 : 15,
                                     onPressed: () => setState(() {
                                       _questPinCollapsed = true;
                                     }),
+                                  ),
+                                ),
+                                  ],
+                                ),
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: SizedBox(
+                                    height: 2.5,
+                                    child: LinearProgressIndicator(
+                                      value: (questProg.current /
+                                              math.max(1, questProg.required))
+                                          .clamp(0.0, 1.0),
+                                      backgroundColor: const Color(0x286D442B),
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        questProg.isReadyToClaim
+                                            ? SolvilleTheme.meadowGreen
+                                            : SolvilleTheme.sunGold,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -587,135 +658,202 @@ class _SolvilleScreenState extends State<SolvilleScreen>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: <Widget>[
                         Flexible(
-                          child: SingleChildScrollView(
-                            physics: const ClampingScrollPhysics(),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                TopStatusBar(
-                                  controller: widget.controller,
-                                  onOpenShop: _openShop,
-                                  onOpenMarket: _openMarket,
-                                  onOpenTrophies: _openTrophies,
-                                  onOpenAudio: _openAudioAndHomestead,
-                                  onOpenHelp: _openHelp,
-                                  onOpenSunPass: _openSunPass,
-                                  isJournalExpanded: !_questPinCollapsed,
-                                  onToggleJournal: () => setState(() {
-                                    _questPinCollapsed = !_questPinCollapsed;
-                                  }),
-                                ),
-                                if (!_questPinCollapsed &&
-                                    (activeQuest != null || showEventBadges))
-                                  if (isCompactScreen)
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: 2,
-                                        left: 8,
-                                        right: 8,
-                                      ),
-                                      child: Align(
-                                        alignment: Alignment.center,
-                                        child: SingleChildScrollView(
-                                          scrollDirection: Axis.horizontal,
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: <Widget>[
-                                              if (activeQuest != null)
-                                                buildQuestPill(compact: true),
-                                              for (final badge
-                                                  in eventBadgeWidgets)
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.only(
-                                                        left: 5,
-                                                      ),
-                                                  child: badge,
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                  else ...<Widget>[
-                                    if (activeQuest != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: 4,
-                                          left: 10,
-                                          right: 10,
-                                        ),
-                                        child: ConstrainedBox(
-                                          constraints: const BoxConstraints(
-                                            maxWidth: 680,
-                                          ),
-                                          child: buildQuestPill(compact: false),
-                                        ),
-                                      ),
-                                    if (showEventBadges)
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: 4,
-                                          left: 12,
-                                          right: 12,
-                                        ),
-                                        child: Wrap(
-                                          spacing: 6,
-                                          runSpacing: 4,
-                                          alignment: WrapAlignment.center,
-                                          children: eventBadgeWidgets,
-                                        ),
-                                      ),
-                                  ],
-                                if (toast != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      top: 6,
-                                      left: 16,
-                                      right: 16,
-                                    ),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 7,
-                                      ),
-                                      decoration: SolvilleTheme.hudBarDecoration(
-                                        radius: 18,
-                                      ),
-                                      child: Text(
-                                        toast,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: SolvilleTheme.timberDark,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ),
+                          child: RepaintBoundary(
+                            child: SingleChildScrollView(
+                              physics: const ClampingScrollPhysics(),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  TopStatusBar(
+                                    controller: widget.controller,
+                                    onOpenShop: _openShop,
+                                    onOpenMarket: _openMarket,
+                                    onOpenTrophies: _openTrophies,
+                                    onOpenAudio: _openAudioAndHomestead,
+                                    onOpenHelp: _openHelp,
+                                    onOpenSunPass: _openSunPass,
+                                    isJournalExpanded: !_questPinCollapsed,
+                                    onToggleJournal: () => setState(() {
+                                      _questPinCollapsed = !_questPinCollapsed;
+                                    }),
                                   ),
-                              ],
+                                  if (!_questPinCollapsed &&
+                                      (activeQuest != null || showEventBadges))
+                                    _TopHudSlideFadeIn(
+                                      key: ValueKey<String>(
+                                        'quest-row-${activeQuest?.id ?? 'none'}-$isCompactScreen',
+                                      ),
+                                      child: isCompactScreen
+                                          ? Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 2,
+                                                left: 8,
+                                                right: 8,
+                                              ),
+                                              child: Align(
+                                                alignment: Alignment.center,
+                                                child: SingleChildScrollView(
+                                                  scrollDirection:
+                                                      Axis.horizontal,
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: <Widget>[
+                                                      if (activeQuest != null)
+                                                        buildQuestPill(
+                                                          compact: true,
+                                                        ),
+                                                      for (final badge
+                                                          in eventBadgeWidgets)
+                                                        Padding(
+                                                          padding:
+                                                              const EdgeInsets.only(
+                                                                left: 5,
+                                                              ),
+                                                          child: badge,
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            )
+                                          : Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: <Widget>[
+                                                if (activeQuest != null)
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                          top: 4,
+                                                          left: 10,
+                                                          right: 10,
+                                                        ),
+                                                    child: ConstrainedBox(
+                                                      constraints:
+                                                          const BoxConstraints(
+                                                            maxWidth: 680,
+                                                          ),
+                                                      child: buildQuestPill(
+                                                        compact: false,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                if (showEventBadges)
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                          top: 4,
+                                                          left: 12,
+                                                          right: 12,
+                                                        ),
+                                                    child: Wrap(
+                                                      spacing: 6,
+                                                      runSpacing: 4,
+                                                      alignment:
+                                                          WrapAlignment.center,
+                                                      children:
+                                                          eventBadgeWidgets,
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                    ),
+                                  if (toast != null)
+                                    _TopHudSlideFadeIn(
+                                      key: ValueKey<String>('toast-$toast'),
+                                      child: IgnorePointer(
+                                        child: Semantics(
+                                          liveRegion: true,
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 6,
+                                              left: 16,
+                                              right: 16,
+                                            ),
+                                            child: ConstrainedBox(
+                                              constraints: const BoxConstraints(
+                                                maxWidth: 460,
+                                              ),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 14,
+                                                      vertical: 7,
+                                                    ),
+                                                decoration:
+                                                    SolvilleTheme.hudBarDecoration(
+                                                      radius: 18,
+                                                    ),
+                                                child: Text(
+                                                  toast,
+                                                  textAlign: TextAlign.center,
+                                                  style: const TextStyle(
+                                                    color: SolvilleTheme
+                                                        .timberDark,
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: 13,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                         Flexible(
-                          child: SingleChildScrollView(
-                            physics: const ClampingScrollPhysics(),
-                            child: BottomToolDock(
-                              controller: widget.controller,
-                              game: _game,
-                              onOpenShop: _openShop,
+                          child: RepaintBoundary(
+                            child: SingleChildScrollView(
+                              physics: const ClampingScrollPhysics(),
+                              child: BottomToolDock(
+                                controller: widget.controller,
+                                game: _game,
+                                onOpenShop: _openShop,
+                                onTrayVisibilityChanged: (isOpen) {
+                                  _isTrayOpenNotifier.value = isOpen;
+                                },
+                                dismissTraySignal: _dismissTrayNotifier,
+                              ),
                             ),
                           ),
                         ),
                       ],
                     );
-                  },
-                ),
+                },
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _TopHudSlideFadeIn extends StatelessWidget {
+  const _TopHudSlideFadeIn({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, animChild) {
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, -6.0 * (1.0 - t)),
+            child: animChild,
+          ),
+        );
+      },
+      child: child,
     );
   }
 }

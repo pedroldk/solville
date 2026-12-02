@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/solville_theme.dart';
 
 /// Tactile 3D bordered storybook pill with glossy top sheen, bevel lip, hover
-/// lift, and press depression used across the Top Status Bar & Dock trays.
+/// lift, focus ring, and press spring used across the Top Status Bar & Dock trays.
 class SolvillePillButton extends StatefulWidget {
   const SolvillePillButton({
     super.key,
@@ -13,6 +13,7 @@ class SolvillePillButton extends StatefulWidget {
     required this.onTap,
     this.leadingIcon,
     this.tooltip,
+    this.semanticsLabel,
     this.badgeEmoji,
     this.highlighted = false,
     this.isMeter = false,
@@ -28,6 +29,7 @@ class SolvillePillButton extends StatefulWidget {
   final Color backgroundColor;
   final VoidCallback onTap;
   final String? tooltip;
+  final String? semanticsLabel;
   final String? badgeEmoji;
   final bool highlighted;
   final bool isMeter;
@@ -43,6 +45,28 @@ class SolvillePillButton extends StatefulWidget {
 class _SolvillePillButtonState extends State<SolvillePillButton> {
   bool _pressed = false;
   bool _hovered = false;
+  bool _focused = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value && mounted) {
+      setState(() => _pressed = value);
+    }
+  }
+
+  void _setHovered(bool value) {
+    if (_hovered != value && mounted) {
+      setState(() {
+        _hovered = value;
+        if (!value) _pressed = false;
+      });
+    }
+  }
+
+  void _setFocused(bool value) {
+    if (_focused != value && mounted) {
+      setState(() => _focused = value);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +85,21 @@ class _SolvillePillButtonState extends State<SolvillePillButton> {
     final maxLip = widget.isMeter ? 1.2 : 2.2;
     final currentLip = _pressed ? 0.8 : maxLip;
     final topPad = _pressed ? (maxLip - 0.8) : 0.0;
-    final hoverOffset = (!widget.isMeter && _hovered && !_pressed) ? -0.6 : 0.0;
+    final hoverOffset = (!widget.isMeter && _hovered && !_pressed) ? -0.7 : 0.0;
+    final scale = _pressed
+        ? 0.975
+        : ((!widget.isMeter && _hovered) ? 1.015 : 1.0);
+
+    final borderColor = _focused
+        ? SolvilleTheme.focusRing
+        : (widget.highlighted
+              ? const Color(0xFFE65100)
+              : (widget.isMeter
+                    ? const Color(0x886D4C41)
+                    : const Color(0x996D442B)));
+    final borderWidth = _focused
+        ? 2.0
+        : (widget.highlighted ? 1.9 : (widget.isMeter ? 1.3 : 1.4));
 
     final decoration = widget.isMeter
         ? BoxDecoration(
@@ -80,13 +118,14 @@ class _SolvillePillButtonState extends State<SolvillePillButton> {
               ],
             ),
             borderRadius: BorderRadius.circular(widget.borderRadius),
-            border: Border.all(
-              color: widget.highlighted
-                  ? const Color(0xFFE65100)
-                  : const Color(0x886D4C41),
-              width: widget.highlighted ? 1.8 : 1.3,
-            ),
+            border: Border.all(color: borderColor, width: borderWidth),
             boxShadow: <BoxShadow>[
+              if (_focused)
+                const BoxShadow(
+                  color: SolvilleTheme.focusGlow,
+                  blurRadius: 4,
+                  spreadRadius: 2.0,
+                ),
               if (widget.highlighted)
                 const BoxShadow(
                   color: Color(0x66FFCA28),
@@ -108,13 +147,14 @@ class _SolvillePillButtonState extends State<SolvillePillButton> {
               ],
             ),
             borderRadius: BorderRadius.circular(widget.borderRadius),
-            border: Border.all(
-              color: widget.highlighted
-                  ? const Color(0xFFE65100)
-                  : const Color(0x996D442B),
-              width: widget.highlighted ? 1.9 : 1.4,
-            ),
+            border: Border.all(color: borderColor, width: borderWidth),
             boxShadow: <BoxShadow>[
+              if (_focused)
+                const BoxShadow(
+                  color: SolvilleTheme.focusGlow,
+                  blurRadius: 4,
+                  spreadRadius: 2.0,
+                ),
               BoxShadow(
                 color: lipColor,
                 offset: Offset(0, currentLip),
@@ -141,25 +181,41 @@ class _SolvillePillButtonState extends State<SolvillePillButton> {
             ],
           );
 
+    final effectiveLabel = (widget.semanticsLabel?.isNotEmpty ?? false)
+        ? widget.semanticsLabel!
+        : ((widget.tooltip?.isNotEmpty ?? false)
+              ? widget.tooltip!
+              : widget.label);
+
     final button = Semantics(
       button: true,
-      label: widget.tooltip ?? widget.label,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() {
-          _hovered = false;
-          _pressed = false;
-        }),
+      label: effectiveLabel,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowHoverHighlight: _setHovered,
+        onShowFocusHighlight: _setFocused,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onTap();
+              return null;
+            },
+          ),
+        },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTapCancel: () => setState(() => _pressed = false),
+          onTapDown: (_) => _setPressed(true),
+          onTapUp: (_) => _setPressed(false),
+          onTapCancel: () => _setPressed(false),
           onTap: widget.onTap,
-          child: Transform.translate(
-            offset: Offset(0, hoverOffset),
-            child: Padding(
+          child: AnimatedScale(
+            scale: scale,
+            duration: const Duration(milliseconds: 95),
+            curve: Curves.easeOutBack,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 85),
+              curve: Curves.easeOutCubic,
+              transform: Matrix4.translationValues(0, hoverOffset, 0),
               padding: EdgeInsets.only(top: topPad, bottom: currentLip),
               child: Container(
                 padding: widget.padding,
@@ -176,12 +232,16 @@ class _SolvillePillButtonState extends State<SolvillePillButton> {
                     if (widget.label.isNotEmpty) ...<Widget>[
                       if (widget.leadingIcon != null || widget.emoji.isNotEmpty)
                         const SizedBox(width: 4),
-                      Text(
-                        widget.label,
-                        style: TextStyle(
-                          color: SolvilleTheme.timberDark,
-                          fontWeight: FontWeight.w800,
-                          fontSize: widget.fontSize,
+                      Flexible(
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: SolvilleTheme.timberDark,
+                            fontWeight: FontWeight.w800,
+                            fontSize: widget.fontSize,
+                          ),
                         ),
                       ),
                     ],

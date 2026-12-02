@@ -55,19 +55,27 @@ class _SolvilleIconPainter extends CustomPainter {
   final SolvilleIconKind kind;
 
   static const Color _ink = Color(0xFF4E342E);
+  static final Paint _fill = Paint()..isAntiAlias = true;
+  static final Paint _stroke = Paint()
+    ..isAntiAlias = true
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
+  static final Paint _auxPaint = Paint()
+    ..isAntiAlias = true
+    ..strokeCap = StrokeCap.round;
+  static final Path _scratchPath = Path();
 
   @override
   void paint(Canvas canvas, Size size) {
     final s = math.min(size.width, size.height);
     final c = Offset(size.width * 0.5, size.height * 0.5);
-    final fill = Paint()..isAntiAlias = true;
-    final stroke = Paint()
-      ..isAntiAlias = true
+    final fill = _fill;
+    final stroke = _stroke
       ..color = _ink
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
       ..strokeWidth = (s * 0.085).clamp(1.1, 2.0);
+    _scratchPath.reset();
 
     switch (kind) {
       case SolvilleIconKind.sunCoin:
@@ -89,11 +97,9 @@ class _SolvilleIconPainter extends CustomPainter {
 
       case SolvilleIconKind.waterCan:
         // Cozy sky-blue watering can with arched handle & spout
-        final handleStroke = Paint()
-          ..isAntiAlias = true
+        final handleStroke = _auxPaint
           ..color = const Color(0xFF0277BD)
           ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
           ..strokeWidth = s * 0.10;
         canvas.drawArc(
           Rect.fromCenter(center: c.translate(-s * 0.02, -s * 0.08), width: s * 0.52, height: s * 0.46),
@@ -103,7 +109,8 @@ class _SolvilleIconPainter extends CustomPainter {
           handleStroke,
         );
         // Spout
-        final spout = Path()
+        final spout = _scratchPath
+          ..reset()
           ..moveTo(c.dx + s * 0.10, c.dy + s * 0.10)
           ..lineTo(c.dx + s * 0.40, c.dy - s * 0.14)
           ..lineTo(c.dx + s * 0.35, c.dy - s * 0.22)
@@ -145,10 +152,9 @@ class _SolvilleIconPainter extends CustomPainter {
 
       case SolvilleIconKind.trowel:
         // Wooden handle + polished steel garden spade blade
-        final handlePaint = Paint()
-          ..isAntiAlias = true
+        final handlePaint = _auxPaint
           ..color = const Color(0xFF8D6E63)
-          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke
           ..strokeWidth = s * 0.16;
         canvas.drawLine(
           Offset(c.dx - s * 0.28, c.dy + s * 0.28),
@@ -160,7 +166,8 @@ class _SolvilleIconPainter extends CustomPainter {
           Offset(c.dx - s * 0.02, c.dy + s * 0.02),
           stroke,
         );
-        final blade = Path()
+        final blade = _scratchPath
+          ..reset()
           ..moveTo(c.dx - s * 0.06, c.dy - s * 0.08)
           ..lineTo(c.dx + s * 0.34, c.dy - s * 0.34)
           ..lineTo(c.dx + s * 0.08, c.dy + s * 0.06)
@@ -190,10 +197,9 @@ class _SolvilleIconPainter extends CustomPainter {
 
       case SolvilleIconKind.hammer:
         // Carpenter's wooden-handled build hammer
-        final handle = Paint()
-          ..isAntiAlias = true
+        final handle = _auxPaint
           ..color = const Color(0xFFA16B3B)
-          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke
           ..strokeWidth = s * 0.14;
         canvas.drawLine(
           Offset(c.dx - s * 0.26, c.dy + s * 0.26),
@@ -214,7 +220,8 @@ class _SolvilleIconPainter extends CustomPainter {
 
       case SolvilleIconKind.shopBasket:
         // Cozy woven wooden market basket with red awning handle
-        final basket = Path()
+        final basket = _scratchPath
+          ..reset()
           ..moveTo(c.dx - s * 0.34, c.dy - s * 0.02)
           ..lineTo(c.dx + s * 0.34, c.dy - s * 0.02)
           ..lineTo(c.dx + s * 0.25, c.dy + s * 0.32)
@@ -251,7 +258,8 @@ class _SolvilleIconPainter extends CustomPainter {
           RRect.fromRectAndRadius(Rect.fromLTWH(c.dx + s * 0.16, c.dy - s * 0.16, s * 0.14, s * 0.46), const Radius.circular(1.5)),
           fill,
         );
-        final trend = Path()
+        final trend = _scratchPath
+          ..reset()
           ..moveTo(c.dx - s * 0.32, c.dy - s * 0.04)
           ..lineTo(c.dx - s * 0.04, c.dy - s * 0.18)
           ..lineTo(c.dx + s * 0.28, c.dy - s * 0.32);
@@ -261,7 +269,8 @@ class _SolvilleIconPainter extends CustomPainter {
       case SolvilleIconKind.trophy:
         // Golden winner's cup
         fill.color = const Color(0xFFFFCA28);
-        final cup = Path()
+        final cup = _scratchPath
+          ..reset()
           ..moveTo(c.dx - s * 0.28, c.dy - s * 0.30)
           ..lineTo(c.dx + s * 0.28, c.dy - s * 0.30)
           ..quadraticBezierTo(c.dx + s * 0.24, c.dy + s * 0.08, c.dx, c.dy + s * 0.12)
@@ -310,7 +319,8 @@ class _SolvilleIconPainter extends CustomPainter {
         canvas.drawLine(c.translate(-s * 0.28, -s * 0.28), c.translate(s * 0.28, s * 0.28), stroke);
 
       case SolvilleIconKind.crown:
-        final crown = Path()
+        final crown = _scratchPath
+          ..reset()
           ..moveTo(c.dx - s * 0.34, c.dy + s * 0.22)
           ..lineTo(c.dx - s * 0.36, c.dy - s * 0.16)
           ..lineTo(c.dx - s * 0.14, c.dy + s * 0.02)
@@ -328,7 +338,8 @@ class _SolvilleIconPainter extends CustomPainter {
         stroke
           ..color = const Color(0xFFE65100)
           ..strokeWidth = s * 0.12;
-        final curve = Path()
+        final curve = _scratchPath
+          ..reset()
           ..moveTo(c.dx - s * 0.30, c.dy + s * 0.22)
           ..quadraticBezierTo(c.dx - s * 0.04, c.dy - s * 0.28, c.dx + s * 0.30, c.dy - s * 0.08);
         canvas.drawPath(curve, stroke);
@@ -346,7 +357,7 @@ class _SolvilleIconPainter extends CustomPainter {
 
       case SolvilleIconKind.sparkleCompost:
         fill.color = const Color(0xFFFFB300);
-        final star = Path();
+        final star = _scratchPath..reset();
         for (var i = 0; i < 8; i++) {
           final r = i.isEven ? s * 0.40 : s * 0.13;
           final a = i * math.pi * 0.25;
@@ -385,7 +396,8 @@ class _SolvilleIconPainter extends CustomPainter {
           fill,
         );
         // Terracotta roof
-        final roof = Path()
+        final roof = _scratchPath
+          ..reset()
           ..moveTo(c.dx - s * 0.38, c.dy - s * 0.02)
           ..lineTo(c.dx, c.dy - s * 0.34)
           ..lineTo(c.dx + s * 0.38, c.dy - s * 0.02)
@@ -418,7 +430,8 @@ class _SolvilleIconPainter extends CustomPainter {
         canvas.drawRRect(counter, stroke);
         canvas.drawLine(c.translate(-s * 0.24, s * 0.06), c.translate(-s * 0.24, -s * 0.12), stroke);
         canvas.drawLine(c.translate(s * 0.24, s * 0.06), c.translate(s * 0.24, -s * 0.12), stroke);
-        final awning = Path()
+        final awning = _scratchPath
+          ..reset()
           ..moveTo(c.dx - s * 0.38, c.dy - s * 0.06)
           ..lineTo(c.dx - s * 0.28, c.dy - s * 0.30)
           ..lineTo(c.dx + s * 0.28, c.dy - s * 0.30)
@@ -453,7 +466,8 @@ class _SolvilleIconPainter extends CustomPainter {
           );
         }
         stroke.color = _ink;
-        final hill = Path()
+        final hill = _scratchPath
+          ..reset()
           ..moveTo(c.dx - s * 0.40, c.dy + s * 0.26)
           ..quadraticBezierTo(c.dx - s * 0.12, c.dy + s * 0.02, c.dx + s * 0.12, c.dy + s * 0.14)
           ..quadraticBezierTo(c.dx + s * 0.28, c.dy + s * 0.08, c.dx + s * 0.40, c.dy + s * 0.26)

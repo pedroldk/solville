@@ -44,7 +44,7 @@ class GameViewportSurface extends StatelessWidget {
               scale: details.scale,
             );
           },
-          child: GameWidget<SolvilleGame>(game: game),
+          child: RepaintBoundary(child: GameWidget<SolvilleGame>(game: game)),
         ),
       ),
     );

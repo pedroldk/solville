@@ -32,29 +32,29 @@ _TonePalette _paletteFor(SolvilleButtonTone tone, {required bool enabled}) {
       bottom: Color(0xFFDDD2BC),
       lip: Color(0xFFB8AC94),
       border: Color(0xFF8C7E6A),
-      foreground: Color(0xFF8A7C68),
+      foreground: Color(0xFF706250),
       hasTextShadow: false,
       glow: Color(0x00000000),
     );
   }
   return switch (tone) {
     SolvilleButtonTone.primary => const _TonePalette(
-      top: Color(0xFFFFB74D),
-      bottom: Color(0xFFF57C00),
-      lip: Color(0xFFB34700),
+      top: Color(0xFFFFA726),
+      bottom: Color(0xFFE65100),
+      lip: Color(0xFFA83800),
       border: Color(0xFF5A2605),
       foreground: Colors.white,
       hasTextShadow: true,
-      glow: Color(0x4DFF9800),
+      glow: Color(0x55FF9800),
     ),
     SolvilleButtonTone.emerald => const _TonePalette(
-      top: Color(0xFF66BB6A),
-      bottom: Color(0xFF2E7D32),
-      lip: Color(0xFF1B5E20),
-      border: Color(0xFF144418),
+      top: Color(0xFF52B856),
+      bottom: Color(0xFF2B7A30),
+      lip: Color(0xFF19561D),
+      border: Color(0xFF123F16),
       foreground: Colors.white,
       hasTextShadow: true,
-      glow: Color(0x4543A047),
+      glow: Color(0x4D43A047),
     ),
     SolvilleButtonTone.amber => const _TonePalette(
       top: Color(0xFFFFE57F),
@@ -75,29 +75,157 @@ _TonePalette _paletteFor(SolvilleButtonTone tone, {required bool enabled}) {
       glow: Color(0x28795548),
     ),
     SolvilleButtonTone.coral => const _TonePalette(
-      top: Color(0xFFFF8A65),
-      bottom: Color(0xFFE64A19),
-      lip: Color(0xFFA52708),
+      top: Color(0xFFFF7A52),
+      bottom: Color(0xFFD84315),
+      lip: Color(0xFF9C2507),
       border: Color(0xFF5D1B09),
       foreground: Colors.white,
       hasTextShadow: true,
-      glow: Color(0x45FF5722),
+      glow: Color(0x4DFF5722),
     ),
     SolvilleButtonTone.sky => const _TonePalette(
-      top: Color(0xFF4FC3F7),
-      bottom: Color(0xFF0288D1),
-      lip: Color(0xFF01579B),
-      border: Color(0xFF0A3B66),
+      top: Color(0xFF39BEF8),
+      bottom: Color(0xFF0277BD),
+      lip: Color(0xFF014F8A),
+      border: Color(0xFF08355C),
       foreground: Colors.white,
       hasTextShadow: true,
-      glow: Color(0x45039BE5),
+      glow: Color(0x4D039BE5),
     ),
   };
 }
 
+/// Shared tactile interaction shell providing press-spring animation, hover lift,
+/// keyboard FocusableActionDetector activation, and semantic labels.
+class _SolvilleTactileFrame extends StatefulWidget {
+  const _SolvilleTactileFrame({
+    required this.enabled,
+    required this.maxLip,
+    required this.hoverLift,
+    required this.onTap,
+    required this.builder,
+    this.selected,
+    this.semanticLabel,
+    this.tooltip,
+  });
+
+  final bool enabled;
+  final double maxLip;
+  final double hoverLift;
+  final VoidCallback? onTap;
+  final bool? selected;
+  final String? semanticLabel;
+  final String? tooltip;
+  final Widget Function(
+    BuildContext context,
+    bool isDown,
+    bool isHovered,
+    bool isFocused,
+    double currentLip,
+  )
+  builder;
+
+  @override
+  State<_SolvilleTactileFrame> createState() => _SolvilleTactileFrameState();
+}
+
+class _SolvilleTactileFrameState extends State<_SolvilleTactileFrame> {
+  bool _pressed = false;
+  bool _hovered = false;
+  bool _focused = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value && mounted) {
+      setState(() => _pressed = value);
+    }
+  }
+
+  void _setHovered(bool value) {
+    if (_hovered != value && mounted) {
+      setState(() {
+        _hovered = value;
+        if (!value) _pressed = false;
+      });
+    }
+  }
+
+  void _setFocused(bool value) {
+    if (_focused != value && mounted) {
+      setState(() => _focused = value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.enabled;
+    final isDown = enabled && _pressed;
+    final currentLip = isDown ? 0.9 : widget.maxLip;
+    final topPad = isDown ? (widget.maxLip - 0.9) : 0.0;
+    final hoverOffset = (enabled && _hovered && !isDown)
+        ? -widget.hoverLift
+        : 0.0;
+    final scale = isDown ? 0.975 : ((enabled && _hovered) ? 1.012 : 1.0);
+
+    Widget node = Semantics(
+      button: true,
+      enabled: enabled,
+      selected: widget.selected,
+      label: (widget.semanticLabel != null && widget.semanticLabel!.isNotEmpty)
+          ? widget.semanticLabel
+          : widget.tooltip,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        mouseCursor: enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        onShowHoverHighlight: _setHovered,
+        onShowFocusHighlight: _setFocused,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              if (enabled) widget.onTap?.call();
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: enabled ? (_) => _setPressed(true) : null,
+          onTapUp: enabled ? (_) => _setPressed(false) : null,
+          onTapCancel: enabled ? () => _setPressed(false) : null,
+          onTap: enabled ? widget.onTap : null,
+          child: AnimatedScale(
+            scale: scale,
+            duration: const Duration(milliseconds: 95),
+            curve: Curves.easeOutBack,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 85),
+              curve: Curves.easeOutCubic,
+              transform: Matrix4.translationValues(0, hoverOffset, 0),
+              padding: EdgeInsets.only(top: topPad, bottom: currentLip),
+              child: widget.builder(
+                context,
+                isDown,
+                enabled && _hovered,
+                enabled && _focused,
+                currentLip,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
+      node = Tooltip(message: widget.tooltip!, child: node);
+    }
+    return node;
+  }
+}
+
 /// Tactile 3D storybook push-button with glossy top specular sheen, dark
-/// outline, physical bottom bevel lip, hover lift, and press depression.
-class SolvilleButton extends StatefulWidget {
+/// outline, physical bottom bevel lip, hover lift, focus ring, and press spring.
+class SolvilleButton extends StatelessWidget {
   const SolvilleButton({
     super.key,
     required this.label,
@@ -111,6 +239,7 @@ class SolvilleButton extends StatefulWidget {
     this.compact = false,
     this.expand = false,
     this.tooltip,
+    this.semanticsLabel,
   });
 
   final String label;
@@ -124,40 +253,17 @@ class SolvilleButton extends StatefulWidget {
   final bool compact;
   final bool expand;
   final String? tooltip;
-
-  @override
-  State<SolvilleButton> createState() => _SolvilleButtonState();
-}
-
-class _SolvilleButtonState extends State<SolvilleButton> {
-  bool _pressed = false;
-  bool _hovered = false;
-
-  void _setPressed(bool value) {
-    if (_pressed != value && mounted) {
-      setState(() => _pressed = value);
-    }
-  }
-
-  void _setHovered(bool value) {
-    if (_hovered != value && mounted) {
-      setState(() => _hovered = value);
-    }
-  }
+  final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = widget.onPressed != null;
-    final palette = _paletteFor(widget.tone, enabled: enabled);
-    final maxLip = widget.compact ? 2.5 : 3.5;
-    final isDown = enabled && _pressed;
-    final currentLip = isDown ? 1.0 : maxLip;
-    final topPad = isDown ? maxLip - 1.0 : 0.0;
-    final hoverOffset = (enabled && _hovered && !isDown) ? -0.9 : 0.0;
+    final enabled = onPressed != null;
+    final palette = _paletteFor(tone, enabled: enabled);
+    final maxLip = compact ? 2.5 : 3.5;
 
     final effectivePadding =
-        widget.padding ??
-        (widget.compact
+        padding ??
+        (compact
             ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
             : const EdgeInsets.symmetric(horizontal: 14, vertical: 8));
 
@@ -167,40 +273,40 @@ class _SolvilleButtonState extends State<SolvilleButton> {
     final textShadow = palette.hasTextShadow
         ? const <Shadow>[
             Shadow(
-              color: Color(0x55261412),
+              color: Color(0x66261412),
               offset: Offset(0, 1),
               blurRadius: 1.5,
             ),
           ]
         : null;
 
-    Widget contentRow = Row(
-      mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+    final contentRow = Row(
+      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
-        if (widget.leading != null) ...<Widget>[
-          widget.leading!,
-          if (widget.label.isNotEmpty) SizedBox(width: widget.compact ? 5 : 6),
-        ] else if (widget.icon != null) ...<Widget>[
+        if (leading != null) ...<Widget>[
+          leading!,
+          if (label.isNotEmpty) SizedBox(width: compact ? 5 : 6),
+        ] else if (icon != null) ...<Widget>[
           Icon(
-            widget.icon,
-            size: widget.compact ? 15 : 17,
+            icon,
+            size: compact ? 15 : 17,
             color: palette.foreground,
             shadows: textShadow,
           ),
-          if (widget.label.isNotEmpty) SizedBox(width: widget.compact ? 5 : 6),
+          if (label.isNotEmpty) SizedBox(width: compact ? 5 : 6),
         ],
-        if (widget.label.isNotEmpty)
+        if (label.isNotEmpty)
           Flexible(
             child: Text(
-              widget.label,
+              label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: palette.foreground,
                 fontWeight: FontWeight.w900,
-                fontSize: widget.fontSize,
+                fontSize: fontSize,
                 height: 1.15,
                 shadows: textShadow,
               ),
@@ -209,77 +315,60 @@ class _SolvilleButtonState extends State<SolvilleButton> {
       ],
     );
 
-    Widget buttonBody = Semantics(
-      button: true,
+    return _SolvilleTactileFrame(
       enabled: enabled,
-      label: widget.label,
-      child: MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        onEnter: (_) => _setHovered(true),
-        onExit: (_) {
-          _setHovered(false);
-          _setPressed(false);
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: enabled ? (_) => _setPressed(true) : null,
-          onTapUp: enabled ? (_) => _setPressed(false) : null,
-          onTapCancel: enabled ? () => _setPressed(false) : null,
-          onTap: widget.onPressed,
-          child: Transform.translate(
-            offset: Offset(0, hoverOffset),
-            child: AnimatedPadding(
-              duration: const Duration(milliseconds: 70),
-              curve: Curves.easeOut,
-              padding: EdgeInsets.only(top: topPad, bottom: currentLip),
-              child: Container(
-                width: widget.expand ? double.infinity : null,
-                padding: effectivePadding,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const <double>[0.0, 0.16, 0.22, 1.0],
-                    colors: <Color>[topSheen, palette.top, midTint, palette.bottom],
-                  ),
-                  borderRadius: BorderRadius.circular(widget.borderRadius),
-                  border: Border.all(
-                    color: palette.border,
-                    width: widget.compact ? 1.4 : 1.6,
-                  ),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: palette.lip,
-                      offset: Offset(0, currentLip),
-                      blurRadius: 0,
-                    ),
-                    if (enabled)
-                      BoxShadow(
-                        color: (_hovered && !isDown)
-                            ? palette.glow
-                            : const Color(0x28261412),
-                        offset: Offset(0, currentLip + 2),
-                        blurRadius: (_hovered && !isDown) ? 8 : 4,
-                      ),
-                  ],
-                ),
-                child: contentRow,
-              ),
+      maxLip: maxLip,
+      hoverLift: 0.9,
+      onTap: onPressed,
+      semanticLabel: semanticsLabel ?? label,
+      tooltip: tooltip,
+      builder: (context, isDown, isHovered, isFocused, currentLip) {
+        return Container(
+          width: expand ? double.infinity : null,
+          padding: effectivePadding,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const <double>[0.0, 0.16, 0.22, 1.0],
+              colors: <Color>[topSheen, palette.top, midTint, palette.bottom],
             ),
+            borderRadius: BorderRadius.circular(borderRadius),
+            border: Border.all(
+              color: isFocused ? SolvilleTheme.focusRing : palette.border,
+              width: isFocused ? 2.0 : (compact ? 1.4 : 1.6),
+            ),
+            boxShadow: <BoxShadow>[
+              if (isFocused)
+                const BoxShadow(
+                  color: SolvilleTheme.focusGlow,
+                  blurRadius: 4,
+                  spreadRadius: 2.5,
+                ),
+              BoxShadow(
+                color: palette.lip,
+                offset: Offset(0, currentLip),
+                blurRadius: 0,
+              ),
+              if (enabled)
+                BoxShadow(
+                  color: (isHovered && !isDown)
+                      ? palette.glow
+                      : const Color(0x28261412),
+                  offset: Offset(0, currentLip + 2),
+                  blurRadius: (isHovered && !isDown) ? 8 : 4,
+                ),
+            ],
           ),
-        ),
-      ),
+          child: contentRow,
+        );
+      },
     );
-
-    if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
-      buttonBody = Tooltip(message: widget.tooltip!, child: buttonBody);
-    }
-    return buttonBody;
   }
 }
 
 /// Square or circular tactile 3D icon button used across HUD controls & dialog closes.
-class SolvilleIconButton extends StatefulWidget {
+class SolvilleIconButton extends StatelessWidget {
   const SolvilleIconButton({
     super.key,
     required this.onPressed,
@@ -290,6 +379,7 @@ class SolvilleIconButton extends StatefulWidget {
     this.iconSize = 17.0,
     this.borderRadius,
     this.tooltip,
+    this.semanticsLabel,
   });
 
   final VoidCallback? onPressed;
@@ -300,39 +390,28 @@ class SolvilleIconButton extends StatefulWidget {
   final double iconSize;
   final double? borderRadius;
   final String? tooltip;
-
-  @override
-  State<SolvilleIconButton> createState() => _SolvilleIconButtonState();
-}
-
-class _SolvilleIconButtonState extends State<SolvilleIconButton> {
-  bool _pressed = false;
-  bool _hovered = false;
+  final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = widget.onPressed != null;
-    final palette = _paletteFor(widget.tone, enabled: enabled);
+    final enabled = onPressed != null;
+    final palette = _paletteFor(tone, enabled: enabled);
     const maxLip = 2.5;
-    final isDown = enabled && _pressed;
-    final currentLip = isDown ? 1.0 : maxLip;
-    final topPad = isDown ? maxLip - 1.0 : 0.0;
-    final hoverOffset = (enabled && _hovered && !isDown) ? -0.7 : 0.0;
-    final radius = widget.borderRadius ?? 11.0;
+    final radius = borderRadius ?? 11.0;
 
     final topSheen = Color.lerp(palette.top, Colors.white, 0.45)!;
     final midTint = Color.lerp(palette.top, palette.bottom, 0.22)!;
 
-    Widget iconContent =
-        widget.child ??
+    final iconContent =
+        child ??
         Icon(
-          widget.icon,
-          size: widget.iconSize,
+          icon,
+          size: iconSize,
           color: palette.foreground,
           shadows: palette.hasTextShadow
               ? const <Shadow>[
                   Shadow(
-                    color: Color(0x55261412),
+                    color: Color(0x66261412),
                     offset: Offset(0, 1),
                     blurRadius: 1.5,
                   ),
@@ -340,74 +419,62 @@ class _SolvilleIconButtonState extends State<SolvilleIconButton> {
               : null,
         );
 
-    Widget result = Semantics(
-      button: true,
+    return _SolvilleTactileFrame(
       enabled: enabled,
-      label: widget.tooltip,
-      child: MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() {
-          _hovered = false;
-          _pressed = false;
-        }),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
-          onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
-          onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
-          onTap: widget.onPressed,
-          child: Transform.translate(
-            offset: Offset(0, hoverOffset),
-            child: Padding(
-              padding: EdgeInsets.only(top: topPad, bottom: currentLip),
-              child: Container(
-                width: widget.size,
-                height: widget.size,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const <double>[0.0, 0.16, 0.24, 1.0],
-                    colors: <Color>[topSheen, palette.top, midTint, palette.bottom],
-                  ),
-                  borderRadius: BorderRadius.circular(radius),
-                  border: Border.all(color: palette.border, width: 1.4),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: palette.lip,
-                      offset: Offset(0, currentLip),
-                      blurRadius: 0,
-                    ),
-                    if (enabled)
-                      BoxShadow(
-                        color: (_hovered && !isDown)
-                            ? palette.glow
-                            : const Color(0x22261412),
-                        offset: Offset(0, currentLip + 1.5),
-                        blurRadius: (_hovered && !isDown) ? 6 : 3,
-                      ),
-                  ],
-                ),
-                child: iconContent,
-              ),
+      maxLip: maxLip,
+      hoverLift: 0.7,
+      onTap: onPressed,
+      semanticLabel: semanticsLabel ?? tooltip,
+      tooltip: tooltip,
+      builder: (context, isDown, isHovered, isFocused, currentLip) {
+        return Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const <double>[0.0, 0.16, 0.24, 1.0],
+              colors: <Color>[topSheen, palette.top, midTint, palette.bottom],
             ),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: isFocused ? SolvilleTheme.focusRing : palette.border,
+              width: isFocused ? 2.0 : 1.4,
+            ),
+            boxShadow: <BoxShadow>[
+              if (isFocused)
+                const BoxShadow(
+                  color: SolvilleTheme.focusGlow,
+                  blurRadius: 4,
+                  spreadRadius: 2.2,
+                ),
+              BoxShadow(
+                color: palette.lip,
+                offset: Offset(0, currentLip),
+                blurRadius: 0,
+              ),
+              if (enabled)
+                BoxShadow(
+                  color: (isHovered && !isDown)
+                      ? palette.glow
+                      : const Color(0x22261412),
+                  offset: Offset(0, currentLip + 1.5),
+                  blurRadius: (isHovered && !isDown) ? 6 : 3,
+                ),
+            ],
           ),
-        ),
-      ),
+          child: iconContent,
+        );
+      },
     );
-
-    if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
-      result = Tooltip(message: widget.tooltip!, child: result);
-    }
-    return result;
   }
 }
 
-/// Tactile 3D selector chip with bevel lip and hover/press feedback, replacing
-/// flat Material ChoiceChip / ActionChip across dock trays & modal pickers.
-class SolvilleChip extends StatefulWidget {
+/// Tactile 3D selector chip with bevel lip and hover/focus/press feedback,
+/// replacing flat Material ChoiceChip / ActionChip across dock trays & modal pickers.
+class SolvilleChip extends StatelessWidget {
   const SolvilleChip({
     super.key,
     required this.label,
@@ -420,6 +487,7 @@ class SolvilleChip extends StatefulWidget {
     this.borderRadius = 12.0,
     this.fontSize = 12.0,
     this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    this.tooltip,
   });
 
   final String label;
@@ -432,125 +500,108 @@ class SolvilleChip extends StatefulWidget {
   final double borderRadius;
   final double fontSize;
   final EdgeInsetsGeometry padding;
-
-  @override
-  State<SolvilleChip> createState() => _SolvilleChipState();
-}
-
-class _SolvilleChipState extends State<SolvilleChip> {
-  bool _pressed = false;
-  bool _hovered = false;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = widget.onTap != null;
+    final enabled = onTap != null;
     final basePalette = _paletteFor(
-      widget.selected ? widget.selectedTone : widget.unselectedTone,
+      selected ? selectedTone : unselectedTone,
       enabled: enabled,
     );
 
-    final topColor = (!widget.selected && widget.backgroundColor != null && enabled)
-        ? Color.lerp(widget.backgroundColor!, Colors.white, 0.42)!
+    final topColor = (!selected && backgroundColor != null && enabled)
+        ? Color.lerp(backgroundColor!, Colors.white, 0.42)!
         : basePalette.top;
-    final bottomColor = (!widget.selected && widget.backgroundColor != null && enabled)
-        ? widget.backgroundColor!
+    final bottomColor = (!selected && backgroundColor != null && enabled)
+        ? backgroundColor!
         : basePalette.bottom;
-    final lipColor = (!widget.selected && widget.backgroundColor != null && enabled)
-        ? Color.lerp(widget.backgroundColor!, const Color(0xFF4E342E), 0.34)!
+    final lipColor = (!selected && backgroundColor != null && enabled)
+        ? Color.lerp(backgroundColor!, const Color(0xFF4E342E), 0.34)!
         : basePalette.lip;
 
     const maxLip = 2.5;
-    final isDown = enabled && _pressed;
-    final currentLip = isDown ? 1.0 : maxLip;
-    final topPad = isDown ? maxLip - 1.0 : 0.0;
-    final hoverOffset = (enabled && _hovered && !isDown) ? -0.7 : 0.0;
     final topSheen = Color.lerp(topColor, Colors.white, 0.50)!;
 
-    return Semantics(
-      button: true,
-      selected: widget.selected,
+    return _SolvilleTactileFrame(
       enabled: enabled,
-      label: widget.label,
-      child: MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() {
-          _hovered = false;
-          _pressed = false;
-        }),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
-          onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
-          onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
-          onTap: widget.onTap,
-          child: Transform.translate(
-            offset: Offset(0, hoverOffset),
-            child: Padding(
-              padding: EdgeInsets.only(top: topPad, bottom: currentLip),
-              child: Container(
-                padding: widget.padding,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const <double>[0.0, 0.16, 0.24, 1.0],
-                    colors: <Color>[
-                      topSheen,
-                      topColor,
-                      Color.lerp(topColor, bottomColor, 0.24)!,
-                      bottomColor,
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(widget.borderRadius),
-                  border: Border.all(
-                    color: widget.selected
-                        ? const Color(0xFFE65100)
-                        : basePalette.border,
-                    width: widget.selected ? 1.7 : 1.3,
-                  ),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: widget.selected
-                          ? const Color(0xFFB35600)
-                          : lipColor,
-                      offset: Offset(0, currentLip),
-                      blurRadius: 0,
-                    ),
-                    if (widget.selected)
-                      const BoxShadow(
-                        color: Color(0x4DFFCA28),
-                        offset: Offset(0, 2),
-                        blurRadius: 6,
-                      ),
-                  ],
+      maxLip: maxLip,
+      hoverLift: 0.7,
+      onTap: onTap,
+      selected: selected,
+      semanticLabel: label,
+      tooltip: tooltip,
+      builder: (context, isDown, isHovered, isFocused, currentLip) {
+        return Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const <double>[0.0, 0.16, 0.24, 1.0],
+              colors: <Color>[
+                topSheen,
+                topColor,
+                Color.lerp(topColor, bottomColor, 0.24)!,
+                bottomColor,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(borderRadius),
+            border: Border.all(
+              color: (selected || isFocused)
+                  ? SolvilleTheme.focusRing
+                  : basePalette.border,
+              width: (selected || isFocused) ? 1.8 : 1.3,
+            ),
+            boxShadow: <BoxShadow>[
+              if (isFocused)
+                const BoxShadow(
+                  color: SolvilleTheme.focusGlow,
+                  blurRadius: 4,
+                  spreadRadius: 2.0,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (widget.leading != null) ...<Widget>[
-                      widget.leading!,
-                      const SizedBox(width: 5),
-                    ],
-                    Flexible(
-                      child: Text(
-                        widget.label,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: basePalette.foreground,
-                          fontWeight:
-                              widget.selected ? FontWeight.w900 : FontWeight.w700,
-                          fontSize: widget.fontSize,
-                        ),
-                      ),
-                    ),
-                  ],
+              BoxShadow(
+                color: selected ? const Color(0xFFB35600) : lipColor,
+                offset: Offset(0, currentLip),
+                blurRadius: 0,
+              ),
+              if (selected)
+                const BoxShadow(
+                  color: Color(0x4DFFCA28),
+                  offset: Offset(0, 2),
+                  blurRadius: 6,
+                )
+              else if (isHovered && !isDown)
+                BoxShadow(
+                  color: basePalette.glow,
+                  offset: const Offset(0, 2),
+                  blurRadius: 5,
+                ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (leading != null) ...<Widget>[
+                leading!,
+                const SizedBox(width: 5),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: basePalette.foreground,
+                    fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                    fontSize: fontSize,
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -735,71 +786,147 @@ class _SolvilleSegmentedTabsState extends State<SolvilleSegmentedTabs> {
     required bool selected,
     required bool compact,
   }) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return _SegmentedTabItem(
+      label: label,
+      icon: icon,
+      selected: selected,
+      compact: compact,
       onTap: () => _tabController?.animateTo(index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOutCubic,
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 12 : 10,
-          vertical: selected ? 7 : 8,
-        ),
-        margin: EdgeInsets.only(bottom: selected ? 2.0 : 0.0),
-        decoration: selected
-            ? BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: <double>[0.0, 0.18, 1.0],
-                  colors: <Color>[
-                    Color(0xFFFFFDF7),
-                    Color(0xFFFFECA8),
-                    Color(0xFFFFD54F),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF8C5320), width: 1.5),
-                boxShadow: const <BoxShadow>[
-                  BoxShadow(
-                    color: Color(0xFFC48814),
-                    offset: Offset(0, 2.2),
-                    blurRadius: 0,
-                  ),
-                  BoxShadow(
-                    color: Color(0x283E2723),
-                    offset: Offset(0, 3.5),
-                    blurRadius: 4,
-                  ),
-                ],
-              )
-            : BoxDecoration(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-        child: Row(
-          mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            if (icon != null) ...<Widget>[
-              icon,
-              const SizedBox(width: 5),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: selected
-                      ? SolvilleTheme.timberDark
-                      : const Color(0xBB4E342E),
-                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
-                  fontSize: compact ? 12 : 13,
-                ),
-              ),
+    );
+  }
+}
+
+class _SegmentedTabItem extends StatefulWidget {
+  const _SegmentedTabItem({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.compact,
+    required this.onTap,
+  });
+
+  final String label;
+  final Widget? icon;
+  final bool selected;
+  final bool compact;
+  final VoidCallback onTap;
+
+  @override
+  State<_SegmentedTabItem> createState() => _SegmentedTabItemState();
+}
+
+class _SegmentedTabItemState extends State<_SegmentedTabItem> {
+  bool _focused = false;
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final compact = widget.compact;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: widget.label,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (v) {
+          if (_focused != v && mounted) setState(() => _focused = v);
+        },
+        onShowHoverHighlight: (v) {
+          if (_hovered != v && mounted) setState(() => _hovered = v);
+        },
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onTap();
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 12 : 10,
+              vertical: selected ? 7 : 8,
             ),
-          ],
+            margin: EdgeInsets.only(bottom: selected ? 2.0 : 0.0),
+            decoration: selected
+                ? BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: <double>[0.0, 0.18, 1.0],
+                      colors: <Color>[
+                        Color(0xFFFFFDF7),
+                        Color(0xFFFFECA8),
+                        Color(0xFFFFD54F),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _focused
+                          ? SolvilleTheme.focusRing
+                          : const Color(0xFF8C5320),
+                      width: _focused ? 1.9 : 1.5,
+                    ),
+                    boxShadow: <BoxShadow>[
+                      if (_focused)
+                        const BoxShadow(
+                          color: SolvilleTheme.focusGlow,
+                          blurRadius: 4,
+                          spreadRadius: 1.5,
+                        ),
+                      const BoxShadow(
+                        color: Color(0xFFC48814),
+                        offset: Offset(0, 2.2),
+                        blurRadius: 0,
+                      ),
+                      const BoxShadow(
+                        color: Color(0x283E2723),
+                        offset: Offset(0, 3.5),
+                        blurRadius: 4,
+                      ),
+                    ],
+                  )
+                : BoxDecoration(
+                    color: _hovered
+                        ? const Color(0x22FFF8E1)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    border: _focused
+                        ? Border.all(color: SolvilleTheme.focusRing, width: 1.5)
+                        : null,
+                  ),
+            child: Row(
+              mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                if (widget.icon != null) ...<Widget>[
+                  widget.icon!,
+                  const SizedBox(width: 5),
+                ],
+                Flexible(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: selected
+                          ? SolvilleTheme.timberDark
+                          : SolvilleTheme.timberMuted,
+                      fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                      fontSize: compact ? 12 : 13,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

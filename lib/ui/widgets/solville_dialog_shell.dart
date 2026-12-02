@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/solville_theme.dart';
@@ -32,6 +34,10 @@ class SolvilleDialogShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final screenSize = MediaQuery.sizeOf(context);
     final isCompact = screenSize.shortestSide < 600;
+    final safeMaxHeight = math.min(
+      maxHeight,
+      math.max(240.0, screenSize.height - (isCompact ? 16 : 32)),
+    );
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: EdgeInsets.symmetric(
@@ -51,7 +57,10 @@ class SolvilleDialogShell extends StatelessWidget {
           );
         },
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
+          constraints: BoxConstraints(
+            maxWidth: maxWidth,
+            maxHeight: safeMaxHeight,
+          ),
           child: Container(
             padding: EdgeInsets.all(isCompact ? 3.5 : 5.0),
             decoration: BoxDecoration(
@@ -134,14 +143,17 @@ class SolvilleDialogShell extends StatelessWidget {
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: SolvilleTheme.timberDark,
-                                  fontSize: isCompact ? 17 : 19,
-                                  fontWeight: FontWeight.w900,
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: SolvilleTheme.timberDark,
+                                    fontSize: isCompact ? 17 : 19,
+                                    fontWeight: FontWeight.w900,
+                                  ),
                                 ),
                               ),
                             ),
@@ -153,8 +165,8 @@ class SolvilleDialogShell extends StatelessWidget {
                             SolvilleIconButton(
                               tone: SolvilleButtonTone.coral,
                               icon: Icons.close_rounded,
-                              borderRadius: isCompact ? 16 : 18,
-                              size: isCompact ? 32 : 36,
+                              borderRadius: isCompact ? 17 : 19,
+                              size: isCompact ? 34 : 38,
                               iconSize: isCompact ? 17 : 19,
                               tooltip: MaterialLocalizations.of(
                                 context,

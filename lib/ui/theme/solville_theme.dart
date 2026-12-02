@@ -17,6 +17,10 @@ abstract final class SolvilleTheme {
   static const Color recessedWood = Color(0xFFEAD9BA);
   static const Color brassGold = Color(0xFFDDA128);
   static const Color brassLight = Color(0xFFFFE57F);
+  static const Color timberMuted = Color(0xFF5D4037);
+  static const Color focusRing = Color(0xFFE65100);
+  static const Color focusGlow = Color(0x55FFB300);
+  static const Color textOnAccent = Colors.white;
 
   static const Color _defaultPanelColor = Color(0xF5FFFDF6);
   static const Color _softBorderColor = Color(0x78795548);
@@ -74,7 +78,33 @@ abstract final class SolvilleTheme {
         seedColor: sunGold,
         surface: parchment,
         primary: const Color(0xFFE65100),
+        onPrimary: textOnAccent,
+        onSurface: timberDark,
         secondary: meadowGreen,
+        outline: timberBorder,
+      ),
+      focusColor: focusGlow,
+      hoverColor: const Color(0x1FFFB300),
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 350),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        textStyle: const TextStyle(
+          color: parchment,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+        decoration: BoxDecoration(
+          color: const Color(0xF03E2723),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: brassGold, width: 1.1),
+          boxShadow: const <BoxShadow>[
+            BoxShadow(
+              color: Color(0x361A0D07),
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
       ),
       scaffoldBackgroundColor: const Color(0xFF81D4FA),
       cardTheme: CardThemeData(
@@ -125,29 +155,141 @@ abstract final class SolvilleTheme {
     );
   }
 
+  static const LinearGradient _hudBarGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    stops: <double>[0.0, 0.14, 1.0],
+    colors: <Color>[Color(0xFFFFFFFE), Color(0xFFFFFBF0), Color(0xFFFFF0CF)],
+  );
+
+  static const Border _hudBarBorder = Border.fromBorderSide(
+    BorderSide(color: Color(0xFF6D442B), width: 2.0),
+  );
+
+  static const List<BoxShadow> _hudBarShadow = <BoxShadow>[
+    BoxShadow(
+      color: cedarDark,
+      offset: Offset(0, 3),
+      blurRadius: 0,
+    ),
+    BoxShadow(
+      color: Color(0x36261412),
+      offset: Offset(0, 6),
+      blurRadius: 14,
+    ),
+  ];
+
+  static const BoxDecoration _hudBarR15 = BoxDecoration(
+    gradient: _hudBarGradient,
+    borderRadius: BorderRadius.all(Radius.circular(15)),
+    border: _hudBarBorder,
+    boxShadow: _hudBarShadow,
+  );
+
+  static const BoxDecoration _hudBarR16 = BoxDecoration(
+    gradient: _hudBarGradient,
+    borderRadius: BorderRadius.all(Radius.circular(16)),
+    border: _hudBarBorder,
+    boxShadow: _hudBarShadow,
+  );
+
+  static const BoxDecoration _hudBarR18 = BoxDecoration(
+    gradient: _hudBarGradient,
+    borderRadius: BorderRadius.all(Radius.circular(18)),
+    border: _hudBarBorder,
+    boxShadow: _hudBarShadow,
+  );
+
+  static const BoxDecoration _hudBarR20 = BoxDecoration(
+    gradient: _hudBarGradient,
+    borderRadius: BorderRadius.all(Radius.circular(20)),
+    border: _hudBarBorder,
+    boxShadow: _hudBarShadow,
+  );
+
+  static const BoxDecoration _hudBarR22 = BoxDecoration(
+    gradient: _hudBarGradient,
+    borderRadius: BorderRadius.all(Radius.circular(22)),
+    border: _hudBarBorder,
+    boxShadow: _hudBarShadow,
+  );
+
+  static const BoxDecoration _recessedDefaultR10 = BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: <double>[0.0, 0.25, 1.0],
+      colors: <Color>[Color(0xFFE9D7B8), Color(0xFFF6EAD0), Color(0xFFF8EEDB)],
+    ),
+    borderRadius: BorderRadius.all(Radius.circular(10)),
+    border: Border.fromBorderSide(
+      BorderSide(color: Color(0x786D4C41), width: 1.3),
+    ),
+  );
+
+  static const BoxDecoration _recessedDefaultR16 = BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: <double>[0.0, 0.25, 1.0],
+      colors: <Color>[Color(0xFFE9D7B8), Color(0xFFF6EAD0), Color(0xFFF8EEDB)],
+    ),
+    borderRadius: BorderRadius.all(Radius.circular(16)),
+    border: Border.fromBorderSide(
+      BorderSide(color: Color(0x786D4C41), width: 1.3),
+    ),
+  );
+
+  static const BoxDecoration _goldAccentR14 = BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: <Color>[Color(0xFFFFF3C4), Color(0xFFFFD54F)],
+    ),
+    borderRadius: BorderRadius.all(Radius.circular(14)),
+    border: Border.fromBorderSide(
+      BorderSide(color: Color(0xFFE65100), width: 1.8),
+    ),
+    boxShadow: <BoxShadow>[
+      BoxShadow(
+        color: Color(0x4DFFCA28),
+        blurRadius: 8,
+        offset: Offset(0, 2),
+      ),
+    ],
+  );
+
+  static const BoxDecoration _goldAccentR16 = BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: <Color>[Color(0xFFFFF3C4), Color(0xFFFFD54F)],
+    ),
+    borderRadius: BorderRadius.all(Radius.circular(16)),
+    border: Border.fromBorderSide(
+      BorderSide(color: Color(0xFFE65100), width: 1.8),
+    ),
+    boxShadow: <BoxShadow>[
+      BoxShadow(
+        color: Color(0x4DFFCA28),
+        blurRadius: 8,
+        offset: Offset(0, 2),
+      ),
+    ],
+  );
+
   /// Crafted cedar-bordered HUD container with cream-linen top sheen and 3D bottom lip.
   static BoxDecoration hudBarDecoration({double radius = 20}) {
+    if (radius == 20) return _hudBarR20;
+    if (radius == 16) return _hudBarR16;
+    if (radius == 22) return _hudBarR22;
+    if (radius == 15) return _hudBarR15;
+    if (radius == 18) return _hudBarR18;
     return BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        stops: <double>[0.0, 0.14, 1.0],
-        colors: <Color>[Color(0xFFFFFFFE), Color(0xFFFFFBF0), Color(0xFFFFF0CF)],
-      ),
+      gradient: _hudBarGradient,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: const Color(0xFF6D442B), width: 2.0),
-      boxShadow: const <BoxShadow>[
-        BoxShadow(
-          color: cedarDark,
-          offset: Offset(0, 3),
-          blurRadius: 0,
-        ),
-        BoxShadow(
-          color: Color(0x36261412),
-          offset: Offset(0, 6),
-          blurRadius: 14,
-        ),
-      ],
+      border: _hudBarBorder,
+      boxShadow: _hudBarShadow,
     );
   }
 
@@ -156,6 +298,10 @@ abstract final class SolvilleTheme {
     double radius = 12,
     Color? color,
   }) {
+    if (color == null) {
+      if (radius == 10) return _recessedDefaultR10;
+      if (radius == 16) return _recessedDefaultR16;
+    }
     final bot = color ?? const Color(0xFFF6EAD0);
     final top = Color.lerp(bot, const Color(0xFFD2B48C), 0.35)!;
     return BoxDecoration(
@@ -229,6 +375,8 @@ abstract final class SolvilleTheme {
   }
 
   static BoxDecoration goldAccentDecoration({double radius = 16}) {
+    if (radius == 16) return _goldAccentR16;
+    if (radius == 14) return _goldAccentR14;
     return BoxDecoration(
       gradient: const LinearGradient(
         begin: Alignment.topCenter,

@@ -51,11 +51,11 @@ class TopStatusBar extends StatelessWidget {
         final compact = constraints.maxWidth < 920 || isMobile;
 
         final pillPadding = ultraNarrow
-            ? const EdgeInsets.symmetric(horizontal: 5.5, vertical: 4.5)
+            ? const EdgeInsets.symmetric(horizontal: 5.5, vertical: 5.0)
             : (isMobile
-                  ? const EdgeInsets.symmetric(horizontal: 8, vertical: 5)
-                  : const EdgeInsets.symmetric(horizontal: 10, vertical: 6));
-        final pillRadius = ultraNarrow ? 10.0 : (isMobile ? 11.0 : 14.0);
+                  ? const EdgeInsets.symmetric(horizontal: 7.0, vertical: 5.5)
+                  : const EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.5));
+        final pillRadius = ultraNarrow ? 10.5 : (isMobile ? 11.0 : 14.0);
         final pillFontSize = ultraNarrow ? 10.5 : (isMobile ? 11.0 : 12.5);
         final pillEmojiSize = ultraNarrow ? 11.5 : (isMobile ? 12.5 : 14.0);
 
@@ -66,13 +66,22 @@ class TopStatusBar extends StatelessWidget {
         final questProg = state.activeQuestProgress;
         final dimSecondary = state.isOnboardingActive;
 
-        final iconSize = ultraNarrow ? 13.0 : (isMobile ? 14.5 : 16.0);
+        final iconSize = ultraNarrow ? 13.5 : (isMobile ? 14.5 : 16.0);
         final bgmIconKind = switch (controller.bgmTrack) {
           BgmTrack.sunnyLullaby => SolvilleIconKind.musicLullaby,
           BgmTrack.morningMeadow => SolvilleIconKind.musicMeadow,
           BgmTrack.cozyRain => SolvilleIconKind.musicRain,
           BgmTrack.off => SolvilleIconKind.musicOff,
         };
+
+        final meterDivider = Container(
+          width: 1.2,
+          height: ultraNarrow ? 18 : 22,
+          decoration: BoxDecoration(
+            color: const Color(0x446D442B),
+            borderRadius: BorderRadius.circular(1),
+          ),
+        );
 
         final menuItems = <Widget>[
           SolvillePillButton(
@@ -110,6 +119,7 @@ class TopStatusBar extends StatelessWidget {
             emojiSize: pillEmojiSize,
             onTap: controller.refillOrFocusWell,
           ),
+          meterDivider,
           _focusWrap(
             SolvillePillButton(
               emoji: '📈',
@@ -118,6 +128,7 @@ class TopStatusBar extends StatelessWidget {
                 size: iconSize,
               ),
               label: isMobile ? boomEmojis : l10n.hudMarketCompact(boomEmojis),
+              tooltip: l10n.hudMarketCompact(boomEmojis),
               highlighted: state.market.isRushActive,
               badgeEmoji: state.market.expressOrder != null
                   ? '⚡'
@@ -158,6 +169,7 @@ class TopStatusBar extends StatelessWidget {
                     label: l10n
                         .questClaimBtn(activeQuest.rewardCoins)
                         .replaceFirst('✨ ', ''),
+                    tooltip: l10n.questClaimBtn(activeQuest.rewardCoins),
                     highlighted: true,
                     backgroundColor: const Color(0xFFFFE082),
                     padding: pillPadding,
@@ -173,6 +185,11 @@ class TopStatusBar extends StatelessWidget {
                     emoji: activeQuest.emoji,
                     label:
                         '${activeQuest.stepNumber}/${SolvilleCatalog.quests.length}',
+                    tooltip: l10n.questGoalHeader(
+                      activeQuest.stepNumber,
+                      SolvilleCatalog.quests.length,
+                      l10n.questTitle(activeQuest.id),
+                    ),
                     highlighted: isJournalExpanded || state.isOnboardingActive,
                     backgroundColor:
                         (isJournalExpanded || state.isOnboardingActive)
@@ -193,6 +210,10 @@ class TopStatusBar extends StatelessWidget {
               ),
               label:
                   '${state.unlockedTrophies.length}/${SolvilleCatalog.trophies.length}',
+              tooltip: l10n.trophyCabinetTitle(
+                state.unlockedTrophies.length,
+                SolvilleCatalog.trophies.length,
+              ),
               backgroundColor: const Color(0xFFFFECB3),
               padding: pillPadding,
               borderRadius: pillRadius,
@@ -259,8 +280,8 @@ class TopStatusBar extends StatelessWidget {
                 ? l10n.hudMuteSfx
                 : l10n.hudEnableSfx,
             tone: SolvilleButtonTone.cream,
-            size: ultraNarrow ? 30 : 34,
-            iconSize: ultraNarrow ? 15 : 17,
+            size: ultraNarrow ? 32 : 36,
+            iconSize: ultraNarrow ? 16 : 18,
             icon: controller.sfxEnabled
                 ? Icons.volume_up_rounded
                 : Icons.volume_off_rounded,
@@ -269,8 +290,8 @@ class TopStatusBar extends StatelessWidget {
           SolvilleIconButton(
             tooltip: l10n.hudHelpTooltip,
             tone: SolvilleButtonTone.cream,
-            size: ultraNarrow ? 30 : 34,
-            iconSize: ultraNarrow ? 15 : 17,
+            size: ultraNarrow ? 32 : 36,
+            iconSize: ultraNarrow ? 16 : 18,
             icon: Icons.help_outline_rounded,
             onPressed: onOpenHelp,
           ),
@@ -300,7 +321,7 @@ class TopStatusBar extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: _withHorizontalSpacing(
                           menuItems,
-                          ultraNarrow ? 2.5 : 4,
+                          ultraNarrow ? 2.5 : 3.5,
                         ),
                       ),
                     )

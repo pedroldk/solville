@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../domain/models/catalog.dart';
@@ -18,7 +20,7 @@ enum _ActiveTray { none, seeds, build, tools }
 /// - Unified 5-button dock (Smart, Seeds, Build, Manual Tools, Sweep) + compact
 ///   camera re-center button across all screen sizes.
 /// - Seed, Build, and Manual Tool trays open only on tap and auto-close on
-///   selection so the diorama stays uncluttered.
+///   selection, outside tap, or Escape key so the diorama stays uncluttered.
 /// - Live Tile Inspector Pill appears only when a tile is actively inspected.
 class BottomToolDock extends StatefulWidget {
   const BottomToolDock({
@@ -26,11 +28,15 @@ class BottomToolDock extends StatefulWidget {
     required this.controller,
     required this.game,
     required this.onOpenShop,
+    this.onTrayVisibilityChanged,
+    this.dismissTraySignal,
   });
 
   final SolvilleController controller;
   final SolvilleGame game;
   final VoidCallback onOpenShop;
+  final ValueChanged<bool>? onTrayVisibilityChanged;
+  final Listenable? dismissTraySignal;
 
   @override
   State<BottomToolDock> createState() => _BottomToolDockState();
@@ -39,16 +45,45 @@ class BottomToolDock extends StatefulWidget {
 class _BottomToolDockState extends State<BottomToolDock> {
   _ActiveTray _activeTray = _ActiveTray.none;
 
-  void _closeTray() {
-    if (_activeTray != _ActiveTray.none) {
-      setState(() => _activeTray = _ActiveTray.none);
+  @override
+  void initState() {
+    super.initState();
+    widget.dismissTraySignal?.addListener(_handleExternalDismiss);
+  }
+
+  @override
+  void didUpdateWidget(covariant BottomToolDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.dismissTraySignal, widget.dismissTraySignal)) {
+      oldWidget.dismissTraySignal?.removeListener(_handleExternalDismiss);
+      widget.dismissTraySignal?.addListener(_handleExternalDismiss);
     }
   }
 
+  @override
+  void dispose() {
+    widget.dismissTraySignal?.removeListener(_handleExternalDismiss);
+    super.dispose();
+  }
+
+  void _handleExternalDismiss() {
+    _closeTray();
+  }
+
+  void _setTray(_ActiveTray next) {
+    if (_activeTray == next) return;
+    final wasOpen = _activeTray != _ActiveTray.none;
+    final isOpen = next != _ActiveTray.none;
+    setState(() => _activeTray = next);
+    if (wasOpen != isOpen) {
+      widget.onTrayVisibilityChanged?.call(isOpen);
+    }
+  }
+
+  void _closeTray() => _setTray(_ActiveTray.none);
+
   void _toggleTray(_ActiveTray tray) {
-    setState(() {
-      _activeTray = _activeTray == tray ? _ActiveTray.none : tray;
-    });
+    _setTray(_activeTray == tray ? _ActiveTray.none : tray);
   }
 
   @override
@@ -61,6 +96,9 @@ class _BottomToolDockState extends State<BottomToolDock> {
     final isCompact = mediaSize.width < 860 || isMobile;
     final state = controller.state;
     final showTray = _activeTray != _ActiveTray.none;
+    final maxTrayHeight = math
+        .min(220.0, mediaSize.height * 0.36)
+        .clamp(120.0, 220.0);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -81,66 +119,75 @@ class _BottomToolDockState extends State<BottomToolDock> {
 
           // Row 1: Action Queue status pill only when tasks are queued
           if (!showTray && state.actionQueue.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.only(bottom: isCompact ? 4 : 6),
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isCompact ? 9 : 12,
-                  vertical: isCompact ? 4 : 5,
-                ),
-                decoration: SolvilleTheme.hudBarDecoration(radius: 20),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      l10n.dockQueuedCount(state.actionQueue.length),
-                      style: TextStyle(
-                        color: SolvilleTheme.timberDark,
-                        fontWeight: FontWeight.w800,
-                        fontSize: isCompact ? 11.5 : 12.5,
+            _DockSlideFadeIn(
+              key: const ValueKey<String>('action-queue-pill'),
+              child: Padding(
+                padding: EdgeInsets.only(bottom: isCompact ? 4 : 6),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isCompact ? 9 : 12,
+                    vertical: isCompact ? 4 : 5,
+                  ),
+                  decoration: SolvilleTheme.hudBarDecoration(radius: 20),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        l10n.dockQueuedCount(state.actionQueue.length),
+                        style: TextStyle(
+                          color: SolvilleTheme.timberDark,
+                          fontWeight: FontWeight.w800,
+                          fontSize: isCompact ? 11.5 : 12.5,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    SolvilleButton(
-                      label: l10n.dockClear,
-                      tone: SolvilleButtonTone.coral,
-                      compact: true,
-                      fontSize: 11.0,
-                      borderRadius: 10,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
+                      const SizedBox(width: 8),
+                      SolvilleButton(
+                        label: l10n.dockClear,
+                        tone: SolvilleButtonTone.coral,
+                        compact: true,
+                        fontSize: 11.0,
+                        borderRadius: 10,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        onPressed: controller.clearActionQueue,
                       ),
-                      onPressed: controller.clearActionQueue,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
 
           // Row 2: Unified Pop-Up Tray (Seeds, Build, or Manual Tools)
           if (showTray)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 5),
-              child: switch (_activeTray) {
-                _ActiveTray.seeds => _SeedSelectorStrip(
-                  controller: controller,
-                  onOpenShop: () {
-                    _closeTray();
-                    widget.onOpenShop();
-                  },
-                  onCloseTray: _closeTray,
-                ),
-                _ActiveTray.build => _BuildSelectorStrip(
-                  controller: controller,
-                  onCloseTray: _closeTray,
-                ),
-                _ActiveTray.tools => _ManualToolsTray(
-                  controller: controller,
-                  onClose: _closeTray,
-                ),
-                _ActiveTray.none => const SizedBox.shrink(),
-              },
+            _DockSlideFadeIn(
+              key: ValueKey<_ActiveTray>(_activeTray),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: switch (_activeTray) {
+                  _ActiveTray.seeds => _SeedSelectorStrip(
+                    controller: controller,
+                    maxHeight: maxTrayHeight,
+                    onOpenShop: () {
+                      _closeTray();
+                      widget.onOpenShop();
+                    },
+                    onCloseTray: _closeTray,
+                  ),
+                  _ActiveTray.build => _BuildSelectorStrip(
+                    controller: controller,
+                    maxHeight: maxTrayHeight,
+                    onCloseTray: _closeTray,
+                  ),
+                  _ActiveTray.tools => _ManualToolsTray(
+                    controller: controller,
+                    maxHeight: maxTrayHeight,
+                    onClose: _closeTray,
+                  ),
+                  _ActiveTray.none => const SizedBox.shrink(),
+                },
+              ),
             ),
 
           // Row 3: Unified 5-Button Zen Dock + Camera Re-center Icon
@@ -283,6 +330,8 @@ class _BottomToolDockState extends State<BottomToolDock> {
                     hotkey: 'S',
                     showHotkey: false,
                     compact: true,
+                    isToggleMode: true,
+                    tooltip: l10n.dockSweepTooltip,
                     icon: Icons.gesture_rounded,
                     customIcon: const SolvilleIcon(
                       kind: SolvilleIconKind.sweepBrush,
@@ -300,9 +349,9 @@ class _BottomToolDockState extends State<BottomToolDock> {
                 tooltip: l10n.adaptiveCenterCameraTooltip(isMobile: isMobile),
                 tone: SolvilleButtonTone.cream,
                 icon: Icons.my_location_rounded,
-                size: 36,
-                iconSize: 18,
-                borderRadius: 12,
+                size: isMobile ? 38 : 40,
+                iconSize: 19,
+                borderRadius: 13,
                 onPressed: game.centerCameraOnFarmer,
               ),
             ],
@@ -313,10 +362,40 @@ class _BottomToolDockState extends State<BottomToolDock> {
   }
 }
 
+class _DockSlideFadeIn extends StatelessWidget {
+  const _DockSlideFadeIn({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, animChild) {
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, 8.0 * (1.0 - t)),
+            child: animChild,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
 class _ManualToolsTray extends StatelessWidget {
-  const _ManualToolsTray({required this.controller, required this.onClose});
+  const _ManualToolsTray({
+    required this.controller,
+    required this.maxHeight,
+    required this.onClose,
+  });
 
   final SolvilleController controller;
+  final double maxHeight;
   final VoidCallback onClose;
 
   @override
@@ -339,7 +418,7 @@ class _ManualToolsTray extends StatelessWidget {
     ];
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560, maxHeight: 220),
+      constraints: BoxConstraints(maxWidth: 560, maxHeight: maxHeight),
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 8, 10, 10),
         decoration: SolvilleTheme.hudBarDecoration(radius: 20),
@@ -366,9 +445,10 @@ class _ManualToolsTray extends StatelessWidget {
                   SolvilleIconButton(
                     tone: SolvilleButtonTone.coral,
                     icon: Icons.close_rounded,
-                    size: 26,
-                    iconSize: 15,
-                    borderRadius: 13,
+                    size: 30,
+                    iconSize: 16,
+                    borderRadius: 15,
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     onPressed: onClose,
                   ),
                 ],
@@ -443,11 +523,13 @@ class _ManualToolsTray extends StatelessWidget {
 class _SeedSelectorStrip extends StatelessWidget {
   const _SeedSelectorStrip({
     required this.controller,
+    required this.maxHeight,
     required this.onOpenShop,
     required this.onCloseTray,
   });
 
   final SolvilleController controller;
+  final double maxHeight;
   final VoidCallback onOpenShop;
   final VoidCallback onCloseTray;
 
@@ -517,7 +599,7 @@ class _SeedSelectorStrip extends StatelessWidget {
     ];
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560, maxHeight: 220),
+      constraints: BoxConstraints(maxWidth: 560, maxHeight: maxHeight),
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 8, 10, 10),
         decoration: SolvilleTheme.hudBarDecoration(radius: 20),
@@ -541,9 +623,10 @@ class _SeedSelectorStrip extends StatelessWidget {
                   SolvilleIconButton(
                     tone: SolvilleButtonTone.coral,
                     icon: Icons.close_rounded,
-                    size: 26,
-                    iconSize: 15,
-                    borderRadius: 13,
+                    size: 30,
+                    iconSize: 16,
+                    borderRadius: 15,
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     onPressed: onCloseTray,
                   ),
                 ],
@@ -566,10 +649,12 @@ class _SeedSelectorStrip extends StatelessWidget {
 class _BuildSelectorStrip extends StatelessWidget {
   const _BuildSelectorStrip({
     required this.controller,
+    required this.maxHeight,
     required this.onCloseTray,
   });
 
   final SolvilleController controller;
+  final double maxHeight;
   final VoidCallback onCloseTray;
 
   @override
@@ -622,7 +707,7 @@ class _BuildSelectorStrip extends StatelessWidget {
     ];
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560, maxHeight: 240),
+      constraints: BoxConstraints(maxWidth: 560, maxHeight: maxHeight + 16),
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 8, 10, 10),
         decoration: SolvilleTheme.hudBarDecoration(radius: 20),
@@ -646,9 +731,10 @@ class _BuildSelectorStrip extends StatelessWidget {
                   SolvilleIconButton(
                     tone: SolvilleButtonTone.coral,
                     icon: Icons.close_rounded,
-                    size: 26,
-                    iconSize: 15,
-                    borderRadius: 13,
+                    size: 30,
+                    iconSize: 16,
+                    borderRadius: 15,
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     onPressed: onCloseTray,
                   ),
                 ],
@@ -679,6 +765,8 @@ class _ToolSlotButton extends StatefulWidget {
     this.customIcon,
     this.showHotkey = true,
     this.compact = false,
+    this.isToggleMode = false,
+    this.tooltip,
   });
 
   final String hotkey;
@@ -689,6 +777,8 @@ class _ToolSlotButton extends StatefulWidget {
   final bool selected;
   final bool showHotkey;
   final bool compact;
+  final bool isToggleMode;
+  final String? tooltip;
   final VoidCallback onTap;
 
   @override
@@ -698,167 +788,263 @@ class _ToolSlotButton extends StatefulWidget {
 class _ToolSlotButtonState extends State<_ToolSlotButton> {
   bool _pressed = false;
   bool _hovered = false;
+  bool _focused = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value && mounted) {
+      setState(() => _pressed = value);
+    }
+  }
+
+  void _setHovered(bool value) {
+    if (_hovered != value && mounted) {
+      setState(() {
+        _hovered = value;
+        if (!value) _pressed = false;
+      });
+    }
+  }
+
+  void _setFocused(bool value) {
+    if (_focused != value && mounted) {
+      setState(() => _focused = value);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final radius = widget.compact ? 13.0 : 14.0;
     const maxLip = 2.8;
-    final currentLip = _pressed ? 1.0 : maxLip;
-    final topPad = _pressed ? maxLip - 1.0 : 0.0;
+    final currentLip = _pressed ? 0.9 : maxLip;
+    final topPad = _pressed ? maxLip - 0.9 : 0.0;
     final hoverShift = (_hovered && !_pressed)
-        ? -0.8
+        ? -0.9
         : (widget.selected ? -2.0 : 0.0);
+    final scale = _pressed ? 0.965 : ((_hovered && !_pressed) ? 1.015 : 1.0);
 
-    return Padding(
+    final selectedGradient = widget.isToggleMode
+        ? const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: <double>[0.0, 0.16, 0.25, 1.0],
+            colors: <Color>[
+              Color(0xFFF4FBF4),
+              Color(0xFFC8E6C9),
+              Color(0xFFA5D6A7),
+              Color(0xFF66BB6A),
+            ],
+          )
+        : const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: <double>[0.0, 0.16, 0.25, 1.0],
+            colors: <Color>[
+              Color(0xFFFFFDF0),
+              Color(0xFFFFE57F),
+              Color(0xFFFFD54F),
+              Color(0xFFFFB300),
+            ],
+          );
+
+    final selectedBorderColor = _focused
+        ? SolvilleTheme.focusRing
+        : (widget.isToggleMode
+              ? const Color(0xFF1B5E20)
+              : const Color(0xFF8C3B00));
+    final selectedLipColor = widget.isToggleMode
+        ? const Color(0xFF2E7D32)
+        : const Color(0xFFC47B00);
+    final selectedGlowColor = widget.isToggleMode
+        ? const Color(0x5543A047)
+        : const Color(0x66FFCA28);
+    final activeNotchColor = widget.isToggleMode
+        ? const Color(0xFF1B5E20)
+        : const Color(0xFFE65100);
+
+    Widget slot = Padding(
       padding: EdgeInsets.symmetric(horizontal: widget.compact ? 2 : 3),
       child: Semantics(
         button: true,
         selected: widget.selected,
         label: widget.label,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() {
-            _hovered = false;
-            _pressed = false;
-          }),
+        child: FocusableActionDetector(
+          mouseCursor: SystemMouseCursors.click,
+          onShowHoverHighlight: _setHovered,
+          onShowFocusHighlight: _setFocused,
+          actions: <Type, Action<Intent>>{
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                widget.onTap();
+                return null;
+              },
+            ),
+          },
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: (_) => setState(() => _pressed = true),
-            onTapUp: (_) => setState(() => _pressed = false),
-            onTapCancel: () => setState(() => _pressed = false),
+            onTapDown: (_) => _setPressed(true),
+            onTapUp: (_) => _setPressed(false),
+            onTapCancel: () => _setPressed(false),
             onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              curve: Curves.easeOutCubic,
-              transform: Matrix4.translationValues(0, hoverShift, 0),
-              padding: EdgeInsets.only(top: topPad, bottom: currentLip),
-              child: Container(
-                constraints: widget.compact
-                    ? const BoxConstraints(minWidth: 0, minHeight: 42)
-                    : const BoxConstraints(minWidth: 68, minHeight: 48),
-                padding: widget.compact
-                    ? const EdgeInsets.symmetric(horizontal: 4, vertical: 4)
-                    : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  gradient: widget.selected
-                      ? const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: <double>[0.0, 0.16, 0.25, 1.0],
-                          colors: <Color>[
-                            Color(0xFFFFFDF0),
-                            Color(0xFFFFE57F),
-                            Color(0xFFFFD54F),
-                            Color(0xFFFFB300),
-                          ],
-                        )
-                      : const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: <double>[0.0, 0.16, 1.0],
-                          colors: <Color>[
-                            Color(0xFFFFFFFF),
-                            Color(0xFFFFFCF3),
-                            Color(0xFFF6E6C5),
-                          ],
-                        ),
-                  borderRadius: BorderRadius.circular(radius),
-                  border: Border.all(
-                    color: widget.selected
-                        ? const Color(0xFF8C3B00)
-                        : const Color(0x886D442B),
-                    width: widget.selected ? 1.8 : 1.25,
-                  ),
-                  boxShadow: widget.selected
-                      ? <BoxShadow>[
-                          BoxShadow(
-                            color: const Color(0xFFC47B00),
-                            offset: Offset(0, currentLip),
-                            blurRadius: 0,
-                          ),
-                          const BoxShadow(
-                            color: Color(0x66FFCA28),
-                            blurRadius: 8,
-                            offset: Offset(0, 2),
-                          ),
-                        ]
-                      : <BoxShadow>[
-                          BoxShadow(
-                            color: const Color(0xFFC4AA80),
-                            offset: Offset(0, currentLip),
-                            blurRadius: 0,
-                          ),
-                          if (_hovered && !_pressed)
-                            const BoxShadow(
-                              color: Color(0x30FFCA28),
-                              blurRadius: 5,
-                              offset: Offset(0, 2),
-                            ),
-                        ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
+            child: AnimatedScale(
+              scale: scale,
+              duration: const Duration(milliseconds: 95),
+              curve: Curves.easeOutBack,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                curve: Curves.easeOutCubic,
+                transform: Matrix4.translationValues(0, hoverShift, 0),
+                padding: EdgeInsets.only(top: topPad, bottom: currentLip),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.topCenter,
                   children: <Widget>[
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        if (widget.showHotkey) ...<Widget>[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
+                    Container(
+                      constraints: widget.compact
+                          ? const BoxConstraints(minWidth: 0, minHeight: 44)
+                          : const BoxConstraints(minWidth: 68, minHeight: 50),
+                      padding: widget.compact
+                          ? const EdgeInsets.symmetric(
                               horizontal: 4,
-                              vertical: 1,
+                              vertical: 4,
+                            )
+                          : const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
                             ),
-                            decoration: BoxDecoration(
-                              color: widget.selected
-                                  ? const Color(0x33E65100)
-                                  : const Color(0x1F4E342E),
-                              borderRadius: BorderRadius.circular(5),
+                      decoration: BoxDecoration(
+                        gradient: widget.selected
+                            ? selectedGradient
+                            : const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                stops: <double>[0.0, 0.16, 1.0],
+                                colors: <Color>[
+                                  Color(0xFFFFFFFF),
+                                  Color(0xFFFFFCF3),
+                                  Color(0xFFF6E6C5),
+                                ],
+                              ),
+                        borderRadius: BorderRadius.circular(radius),
+                        border: Border.all(
+                          color: _focused
+                              ? SolvilleTheme.focusRing
+                              : (widget.selected
+                                    ? selectedBorderColor
+                                    : const Color(0x886D442B)),
+                          width: (_focused || widget.selected) ? 1.8 : 1.25,
+                        ),
+                        boxShadow: <BoxShadow>[
+                          if (_focused)
+                            const BoxShadow(
+                              color: SolvilleTheme.focusGlow,
+                              blurRadius: 4,
+                              spreadRadius: 2.0,
                             ),
+                          if (widget.selected) ...<BoxShadow>[
+                            BoxShadow(
+                              color: selectedLipColor,
+                              offset: Offset(0, currentLip),
+                              blurRadius: 0,
+                            ),
+                            BoxShadow(
+                              color: selectedGlowColor,
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ] else ...<BoxShadow>[
+                            BoxShadow(
+                              color: const Color(0xFFC4AA80),
+                              offset: Offset(0, currentLip),
+                              blurRadius: 0,
+                            ),
+                            if (_hovered && !_pressed)
+                              const BoxShadow(
+                                color: Color(0x30FFCA28),
+                                blurRadius: 5,
+                                offset: Offset(0, 2),
+                              ),
+                          ],
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              if (widget.showHotkey) ...<Widget>[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: widget.selected
+                                        ? const Color(0x33E65100)
+                                        : const Color(0x1F4E342E),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  child: Text(
+                                    widget.hotkey,
+                                    style: const TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: SolvilleTheme.timberMuted,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              if (widget.customIcon != null)
+                                widget.customIcon!
+                              else if (widget.icon != null)
+                                Icon(
+                                  widget.icon,
+                                  size: widget.compact ? 17 : 18,
+                                  color: widget.selected
+                                      ? activeNotchColor
+                                      : SolvilleTheme.timberDark,
+                                )
+                              else
+                                Text(
+                                  widget.emoji ?? '',
+                                  style: TextStyle(
+                                    fontSize: widget.compact ? 15 : 17,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
                             child: Text(
-                              widget.hotkey,
-                              style: const TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xBB4E342E),
+                              widget.label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: SolvilleTheme.timberDark,
+                                fontSize: widget.compact ? 10.5 : 11.5,
+                                fontWeight: widget.selected
+                                    ? FontWeight.w900
+                                    : FontWeight.w800,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 4),
                         ],
-                        if (widget.customIcon != null)
-                          widget.customIcon!
-                        else if (widget.icon != null)
-                          Icon(
-                            widget.icon,
-                            size: widget.compact ? 17 : 18,
-                            color: widget.selected
-                                ? const Color(0xFFE65100)
-                                : SolvilleTheme.timberDark,
-                          )
-                        else
-                          Text(
-                            widget.emoji ?? '',
-                            style: TextStyle(
-                              fontSize: widget.compact ? 15 : 17,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: SolvilleTheme.timberDark,
-                        fontSize: widget.compact ? 10.5 : 11.5,
-                        fontWeight: widget.selected
-                            ? FontWeight.w900
-                            : FontWeight.w800,
                       ),
                     ),
+                    if (widget.selected)
+                      Positioned(
+                        top: -1.5,
+                        child: Container(
+                          width: 18,
+                          height: 3.5,
+                          decoration: BoxDecoration(
+                            color: activeNotchColor,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -867,6 +1053,11 @@ class _ToolSlotButtonState extends State<_ToolSlotButton> {
         ),
       ),
     );
+
+    if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
+      slot = Tooltip(message: widget.tooltip!, child: slot);
+    }
+    return slot;
   }
 }
 
@@ -893,87 +1084,96 @@ class _TileInspectorPill extends StatelessWidget {
       isSunPassActive: controller.isSunPassActive,
     );
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: SolvilleTheme.hudBarDecoration(radius: 15),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(info.emoji, style: const TextStyle(fontSize: 14)),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  info.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: SolvilleTheme.timberDark,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11.5,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: SolvilleTheme.recessedSlotDecoration(
-                    radius: 8,
-                    color: const Color(0xFFFFF3C4),
-                  ),
+    return _DockSlideFadeIn(
+      key: ValueKey<String>(
+        'inspector-${info.pos.x}-${info.pos.y}-${info.title}',
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: SolvilleTheme.hudBarDecoration(radius: 15),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(info.emoji, style: const TextStyle(fontSize: 15)),
+                const SizedBox(width: 6),
+                Flexible(
+                  flex: 3,
                   child: Text(
-                    '👆 ${info.nextTapHint}',
+                    info.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: SolvilleTheme.timberDark,
                       fontWeight: FontWeight.w800,
-                      fontSize: 10.5,
+                      fontSize: 11.5,
                     ),
                   ),
                 ),
-              ),
-              if (info.canCycleKettleRecipe) ...<Widget>[
+                const SizedBox(width: 6),
+                Flexible(
+                  flex: 2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2.5,
+                    ),
+                    decoration: SolvilleTheme.recessedSlotDecoration(
+                      radius: 8,
+                      color: const Color(0xFFFFF3C4),
+                    ),
+                    child: Text(
+                      '👆 ${info.nextTapHint}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: SolvilleTheme.timberDark,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ),
+                ),
+                if (info.canCycleKettleRecipe) ...<Widget>[
+                  const SizedBox(width: 6),
+                  SolvilleIconButton(
+                    tooltip: l10n.inspectorRecipeBtn,
+                    tone: SolvilleButtonTone.sky,
+                    size: 28,
+                    borderRadius: 10,
+                    onPressed: () => controller.toggleKettleRecipe(info.pos),
+                    child: const Text('🔄', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+                if (info.canQuickUntill) ...<Widget>[
+                  const SizedBox(width: 6),
+                  SolvilleIconButton(
+                    tooltip: l10n.inspectorClearTooltip,
+                    tone: SolvilleButtonTone.cream,
+                    size: 28,
+                    borderRadius: 10,
+                    onPressed: () {
+                      controller.untillTile(info.pos);
+                      controller.inspectTile(null);
+                    },
+                    child: const Text('🌿', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
                 const SizedBox(width: 6),
                 SolvilleIconButton(
-                  tone: SolvilleButtonTone.sky,
-                  size: 24,
-                  borderRadius: 9,
-                  onPressed: () => controller.toggleKettleRecipe(info.pos),
-                  child: const Text('🔄', style: TextStyle(fontSize: 11)),
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  tone: SolvilleButtonTone.coral,
+                  icon: Icons.close_rounded,
+                  size: 26,
+                  iconSize: 14,
+                  borderRadius: 13,
+                  onPressed: () => controller.inspectTile(null),
                 ),
               ],
-              if (info.canQuickUntill) ...<Widget>[
-                const SizedBox(width: 6),
-                SolvilleIconButton(
-                  tooltip: l10n.inspectorClearTooltip,
-                  tone: SolvilleButtonTone.cream,
-                  size: 24,
-                  borderRadius: 9,
-                  onPressed: () {
-                    controller.untillTile(info.pos);
-                    controller.inspectTile(null);
-                  },
-                  child: const Text('🌿', style: TextStyle(fontSize: 11)),
-                ),
-              ],
-              const SizedBox(width: 6),
-              SolvilleIconButton(
-                tone: SolvilleButtonTone.coral,
-                icon: Icons.close_rounded,
-                size: 22,
-                iconSize: 13,
-                borderRadius: 11,
-                onPressed: () => controller.inspectTile(null),
-              ),
-            ],
+            ),
           ),
         ),
       ),
