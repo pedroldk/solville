@@ -14,12 +14,19 @@ class PainterlyCache {
 
   static const double oversample = 2.0;
   static const double pad = 2.0;
+  static const double shadowSpriteWidth = 64.0;
+  static const double shadowSpriteHeight = 32.0;
 
   final List<ui.Image> grassVariants = <ui.Image>[];
   final List<ui.Image> soilVariants = <ui.Image>[];
   final List<ui.Image> stonePathVariants = <ui.Image>[];
   final List<ui.Image> cobbleLaneVariants = <ui.Image>[];
   final List<ui.Image> weedsVariants = <ui.Image>[];
+
+  ui.Image? waterBase;
+  ui.Image? waterFoamOverlay;
+  ui.Image? soilBevelOverlay;
+  ui.Image? shadowSprite;
 
   bool _built = false;
   bool _disposed = false;
@@ -56,6 +63,11 @@ class PainterlyCache {
         _paintWeedsVariant(canvas, hw, hh, i);
       }));
     }
+
+    waterBase = _bakeTile(_paintWaterBase);
+    waterFoamOverlay = _bakeTile(_paintWaterFoamOverlay);
+    soilBevelOverlay = _bakeTile(_paintSoilBevelOverlay);
+    shadowSprite = _bakeShadowSprite();
   }
 
   ui.Image _bakeTile(
@@ -173,16 +185,16 @@ class PainterlyCache {
     final path = _diamondPath(hw, hh);
     final rect = Rect.fromCenter(center: Offset.zero, width: hw * 2, height: hh * 2);
 
-    // 0: Dry sunlit loam, 1: Moist rich cocoa, 2: Deep hydrated espresso
+    // 0: Warm dry sunlit loam, 1: Moist rich cocoa, 2: Deep hydrated espresso
     final Color baseNW = switch (tier) {
-      0 => const Color(0xFFC58A5C),
-      1 => const Color(0xFF965F3E),
-      _ => const Color(0xFF663D26),
+      0 => const Color(0xFFD19664),
+      1 => const Color(0xFF8C5332),
+      _ => const Color(0xFF522D1A),
     };
     final Color baseSE = switch (tier) {
-      0 => const Color(0xFFA06A43),
-      1 => const Color(0xFF714328),
-      _ => const Color(0xFF452616),
+      0 => const Color(0xFFA86F45),
+      1 => const Color(0xFF67391E),
+      _ => const Color(0xFF341A0D),
     };
 
     final bgPaint = ui.Paint()
@@ -198,23 +210,23 @@ class PainterlyCache {
 
     // Sculpted 3D isometric furrow ridges running parallel to NW-SE axis
     final troughColor = switch (tier) {
-      0 => const Color(0xFF704224),
-      1 => const Color(0xFF492714),
-      _ => const Color(0xFF2B150A),
+      0 => const Color(0xFF744426),
+      1 => const Color(0xFF422110),
+      _ => const Color(0xFF200F07),
     };
     final ridgeHighlight = switch (tier) {
-      0 => const Color(0x6CECB789),
-      1 => const Color(0x55C48B63),
-      _ => const Color(0x449B6A4E),
+      0 => const Color(0x7FF5C99B),
+      1 => const Color(0x5AC2875E),
+      _ => const Color(0x4A99684B),
     };
 
     final troughPaint = ui.Paint()
       ..color = troughColor
-      ..strokeWidth = 3.4
+      ..strokeWidth = 3.5
       ..strokeCap = ui.StrokeCap.round;
     final crestPaint = ui.Paint()
       ..color = ridgeHighlight
-      ..strokeWidth = 1.8
+      ..strokeWidth = 1.9
       ..strokeCap = ui.StrokeCap.round;
 
     for (final offset in const <double>[-13.0, -4.3, 4.3, 13.0]) {
@@ -235,16 +247,16 @@ class PainterlyCache {
       final sx = (rng.nextDouble() - 0.5) * hw * 1.25;
       final sy = (rng.nextDouble() - 0.5) * hh * 1.15;
       speckPaint.color = i.isEven
-          ? const Color(0x333E2723)
-          : const Color(0x28FFE0B2);
+          ? const Color(0x363E2723)
+          : const Color(0x2EFFE0B2);
       canvas.drawCircle(Offset(sx, sy), 0.9 + rng.nextDouble() * 0.8, speckPaint);
     }
 
-    // Soft glossy moisture glint on wet soil
+    // Glossy moisture glint on wet hydrated soil
     if (tier == 2) {
       final sheenPaint = ui.Paint()
-        ..color = const Color(0x2AFFF8E1)
-        ..strokeWidth = 1.3
+        ..color = const Color(0x36FFF8E1)
+        ..strokeWidth = 1.4
         ..strokeCap = ui.StrokeCap.round;
       canvas.drawLine(const Offset(-13, -7), const Offset(7, 3), sheenPaint);
       canvas.drawLine(const Offset(-6, 1), const Offset(13, 10), sheenPaint);
@@ -255,8 +267,8 @@ class PainterlyCache {
       canvas,
       hw,
       hh,
-      const Color(0x1CFFE0B2),
-      const Color(0x2A3E2723),
+      const Color(0x22FFE0B2),
+      const Color(0x303E2723),
     );
     canvas.restore();
   }
@@ -462,6 +474,128 @@ class PainterlyCache {
     canvas.restore();
   }
 
+  void _paintWaterBase(ui.Canvas canvas, double hw, double hh) {
+    final path = _diamondPath(hw, hh);
+    final grassPaint = ui.Paint()..color = const Color(0xFF74B93D);
+    final bankPaint = ui.Paint()
+      ..shader = ui.Gradient.radial(
+        Offset.zero,
+        hw * 0.84,
+        const <Color>[
+          Color(0xFFE7D0A9),
+          Color(0xFFD5B787),
+          Color(0x0074B93D),
+        ],
+        const <double>[0.0, 0.72, 1.0],
+      );
+    final lagoonPaint = ui.Paint()
+      ..shader = ui.Gradient.radial(
+        const Offset(-3, -2),
+        hw * 0.68,
+        const <Color>[
+          Color(0xFF0288D1),
+          Color(0xFF29B6F6),
+          Color(0xFF80DEEA),
+        ],
+        const <double>[0.0, 0.58, 1.0],
+      );
+
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawPath(path, grassPaint);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: hw * 1.66, height: hh * 1.66),
+      bankPaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: hw * 1.38, height: hh * 1.38),
+      lagoonPaint,
+    );
+
+    // Subtle submerged river pebbles along shallow rim
+    final pebblePaint = ui.Paint()..color = const Color(0x444E342E);
+    canvas.drawCircle(Offset(-hw * 0.45, hh * 0.14), 1.6, pebblePaint);
+    canvas.drawCircle(Offset(hw * 0.42, -hh * 0.16), 1.4, pebblePaint);
+    canvas.drawCircle(Offset(hw * 0.16, hh * 0.42), 1.5, pebblePaint);
+    canvas.restore();
+  }
+
+  void _paintWaterFoamOverlay(ui.Canvas canvas, double hw, double hh) {
+    final path = _diamondPath(hw, hh);
+    final foamStroke = ui.Paint()
+      ..color = const Color(0x88E0F7FA)
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = ui.StrokeCap.round;
+    final foamBubble = ui.Paint()..color = const Color(0x99FFFFFF);
+
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: hw * 1.33, height: hh * 1.33),
+      foamStroke,
+    );
+    foamStroke
+      ..color = const Color(0x44FFFFFF)
+      ..strokeWidth = 1.2;
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: hw * 1.15, height: hh * 1.15),
+      foamStroke,
+    );
+    for (var i = 0; i < 8; i++) {
+      final a = i * (math.pi * 0.25) + 0.2;
+      final fx = math.cos(a) * hw * 0.64;
+      final fy = math.sin(a) * hh * 0.64;
+      canvas.drawCircle(Offset(fx, fy), i.isEven ? 1.5 : 1.1, foamBubble);
+    }
+    canvas.restore();
+  }
+
+  void _paintSoilBevelOverlay(ui.Canvas canvas, double hw, double hh) {
+    final path = _diamondPath(hw, hh);
+    canvas.save();
+    canvas.clipPath(path);
+    _paintSunlitRim(
+      canvas,
+      hw - 0.6,
+      hh - 0.3,
+      const Color(0x2EFFF3E0),
+      const Color(0x3D261412),
+    );
+    canvas.restore();
+  }
+
+  ui.Image _bakeShadowSprite() {
+    final imgW = (shadowSpriteWidth * oversample).round();
+    final imgH = (shadowSpriteHeight * oversample).round();
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(
+      recorder,
+      Rect.fromLTWH(0, 0, imgW.toDouble(), imgH.toDouble()),
+    );
+    canvas.scale(oversample, oversample);
+    canvas.translate(shadowSpriteWidth * 0.5, shadowSpriteHeight * 0.5);
+    canvas.scale(1.0, shadowSpriteHeight / shadowSpriteWidth);
+
+    final shadowPaint = ui.Paint()
+      ..shader = ui.Gradient.radial(
+        Offset.zero,
+        shadowSpriteWidth * 0.48,
+        const <Color>[
+          Color(0x521E1420),
+          Color(0x281E1420),
+          Color(0x001E1420),
+        ],
+        const <double>[0.0, 0.55, 1.0],
+      );
+    canvas.drawCircle(Offset.zero, shadowSpriteWidth * 0.48, shadowPaint);
+
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(imgW, imgH);
+    picture.dispose();
+    return image;
+  }
+
   void dispose() {
     if (_disposed) return;
     _disposed = true;
@@ -485,5 +619,13 @@ class PainterlyCache {
     stonePathVariants.clear();
     cobbleLaneVariants.clear();
     weedsVariants.clear();
+    waterBase?.dispose();
+    waterBase = null;
+    waterFoamOverlay?.dispose();
+    waterFoamOverlay = null;
+    soilBevelOverlay?.dispose();
+    soilBevelOverlay = null;
+    shadowSprite?.dispose();
+    shadowSprite = null;
   }
 }

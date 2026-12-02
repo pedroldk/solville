@@ -51,9 +51,12 @@ class IsometricDioramaWorldComponent extends Component
   final List<FloatingVfx> _vfx = <FloatingVfx>[];
   final Map<GridPos, List<({int step, ActionKind kind})>> _queueStepsByPos =
       <GridPos, List<({int step, ActionKind kind})>>{};
+  final List<List<({int step, ActionKind kind})>> _queueStepListPool =
+      <List<({int step, ActionKind kind})>>[];
   final Map<GridPos, double> _tilePopTimes = <GridPos, double>{};
   final List<GridPos> _expiredPops = <GridPos>[];
   final List<bool> _villagersDrawn = List<bool>.filled(5, false);
+  bool _farmerDrawn = false;
   final Paint _ghostBadgePaint = Paint();
   final Paint _ghostBorderPaint = Paint()
     ..style = PaintingStyle.stroke
@@ -113,6 +116,7 @@ class IsometricDioramaWorldComponent extends Component
 
   @override
   void onRemove() {
+    _prismPainter.dispose();
     _painterlyCache.dispose();
     super.onRemove();
   }
@@ -260,13 +264,32 @@ class IsometricDioramaWorldComponent extends Component
     final totalBarn = state.totalBarnCrates;
     final booms = state.market.boomProducts;
 
-    final visibleRect = game.camera.visibleWorldRect.inflate(230.0);
+    final rawVisible = game.camera.visibleWorldRect;
+    final hasValidViewport =
+        !rawVisible.isEmpty && rawVisible.width > 0 && rawVisible.height > 0;
+    final halfTileW = iso.tileWidth * 0.5;
+    final halfTileH = iso.tileHeight * 0.5;
+
+    // Asymmetric generous frustum margins:
+    // - Bottom extends +240 because tall buildings/trees/badges project upward
+    // - Top extends -140 because sculpted cliffs & floating pebbles hang downward
+    final Rect visibleRect = hasValidViewport
+        ? Rect.fromLTRB(
+            rawVisible.left - 180.0,
+            rawVisible.top - 140.0,
+            rawVisible.right + 180.0,
+            rawVisible.bottom + 240.0,
+          )
+        : Rect.fromLTRB(
+            -size * halfTileW - 240.0,
+            -240.0,
+            size * halfTileW + 240.0,
+            (size * 2) * halfTileH + 240.0,
+          );
     final minVisX = visibleRect.left;
     final maxVisX = visibleRect.right;
     final minVisY = visibleRect.top;
     final maxVisY = visibleRect.bottom;
-    final halfTileW = iso.tileWidth * 0.5;
-    final halfTileH = iso.tileHeight * 0.5;
 
     // Pass 0: Multi-layer parallax cumulus clouds behind floating island
     _atmospherePainter.drawParallaxClouds(
@@ -285,22 +308,30 @@ class IsometricDioramaWorldComponent extends Component
         ? _prismPainter.sprinklerPreviewRadius(state)
         : 0;
     final maxSum = (size - 1) * 2;
+    final sumStart = math.max(0, (minVisY / halfTileH).floor());
+    final sumEnd = math.min(maxSum, (maxVisY / halfTileH).ceil());
+    final inspected = controller.inspectedTile;
 
     // Pass 1: Isometric painterly terrain prisms & sculpted sky-island cliffs
-    for (var sum = 0; sum <= maxSum; sum++) {
-      final cy = sum * halfTileH;
-      if (cy < minVisY || cy > maxVisY) continue;
-      final minX = math.max(0, sum - (size - 1));
-      final maxX = math.min(size - 1, sum);
-      for (var x = minX; x <= maxX; x++) {
+    for (var sum = sumStart; sum <= sumEnd; sum++) {
+      final minXBound = math.max(0, sum - (size - 1));
+      final maxXBound = math.min(size - 1, sum);
+      final xStart = math.max(
+        minXBound,
+        ((minVisX / halfTileW + sum) * 0.5).floor(),
+      );
+      final xEnd = math.min(
+        maxXBound,
+        ((maxVisX / halfTileW + sum) * 0.5).ceil(),
+      );
+      for (var x = xStart; x <= xEnd; x++) {
         final y = sum - x;
-        final cx = (x - y) * halfTileW;
-        if (cx < minVisX || cx > maxVisX) continue;
-
         final idx = y * size + x;
         final pos = _cachedGridPos[idx];
         final tile = tiles[idx];
         final isHovered = hovered != null && hovered.x == x && hovered.y == y;
+        final isInspected =
+            inspected != null && inspected.x == x && inspected.y == y;
         final hoverValid = isHovered
             ? _isPlacementValid(state, tile)
             : true;
@@ -317,6 +348,7 @@ class IsometricDioramaWorldComponent extends Component
           tiles: tiles,
           gridSize: size,
           isHovered: isHovered,
+          isInspected: isInspected,
           isInSprinklerPreview: inSprinklerPreview,
           animTime: _animTime,
           dayProgress: state.dayProgress,
@@ -343,61 +375,35 @@ class IsometricDioramaWorldComponent extends Component
     _villagersDrawn.fillRange(0, activeVillagerCount, false);
     final farmer = state.farmer;
     final farmerDepth = farmer.x + farmer.y + 0.08;
-    var farmerDrawn = false;
-    final inspected = controller.inspectedTile;
+    _farmerDrawn = false;
     final sunPassActive = controller.isSunPassActive;
 
-    void drawDynamicInBand(double maxBandDepth) {
-      while (true) {
-        var bestId = -1;
-        var bestDepth = double.infinity;
-        for (var i = 0; i < activeVillagerCount; i++) {
-          if (_villagersDrawn[i]) continue;
-          final d = _villagers[i].gx + 0.05;
-          if (d <= maxBandDepth && d < bestDepth) {
-            bestDepth = d;
-            bestId = i;
-          }
-        }
-        if (!farmerDrawn &&
-            farmerDepth <= maxBandDepth &&
-            farmerDepth < bestDepth) {
-          bestDepth = farmerDepth;
-          bestId = 99;
-        }
-        if (bestId == -1) break;
-        if (bestId == 99) {
-          farmerDrawn = true;
-          _fxPainter.drawFarmer(
-            canvas,
-            farmer,
-            _animTime,
-            dayProgress: state.dayProgress,
-          );
-        } else {
-          _villagersDrawn[bestId] = true;
-          final boomHighlight = booms.isNotEmpty
-              ? booms[bestId % booms.length]
-              : null;
-          _fxPainter.drawVillager(
-            canvas,
-            _villagers[bestId],
-            boomHighlight,
-            _animTime,
-            dayProgress: state.dayProgress,
-          );
-        }
-      }
-    }
-
     for (var sum = 0; sum <= maxSum; sum++) {
-      drawDynamicInBand(sum.toDouble() - 0.0001);
+      _drawDynamicInBand(
+        canvas,
+        state: state,
+        booms: booms,
+        activeVillagerCount: activeVillagerCount,
+        farmerDepth: farmerDepth,
+        maxBandDepth: sum.toDouble() - 0.0001,
+        minVisX: minVisX,
+        maxVisX: maxVisX,
+        minVisY: minVisY,
+        maxVisY: maxVisY,
+      );
 
-      final cy = sum * halfTileH;
-      if (cy >= minVisY && cy <= maxVisY) {
-        final minX = math.max(0, sum - (size - 1));
-        final maxX = math.min(size - 1, sum);
-        for (var x = minX; x <= maxX; x++) {
+      if (sum >= sumStart && sum <= sumEnd) {
+        final minXBound = math.max(0, sum - (size - 1));
+        final maxXBound = math.min(size - 1, sum);
+        final xStart = math.max(
+          minXBound,
+          ((minVisX / halfTileW + sum) * 0.5).floor(),
+        );
+        final xEnd = math.min(
+          maxXBound,
+          ((maxVisX / halfTileW + sum) * 0.5).ceil(),
+        );
+        for (var x = xStart; x <= xEnd; x++) {
           final y = sum - x;
           final tile = tiles[y * size + x];
           if (y == 0 ||
@@ -405,8 +411,6 @@ class IsometricDioramaWorldComponent extends Component
               tile.landmark != LandmarkKind.none ||
               tile.crop != null ||
               tile.droppedCrate != null) {
-            final cx = (x - y) * halfTileW;
-            if (cx < minVisX || cx > maxVisX) continue;
             final pos = _cachedGridPos[y * size + x];
             final showMeters = pos == hovered || pos == inspected;
             final popRem = _tilePopTimes[pos];
@@ -434,10 +438,32 @@ class IsometricDioramaWorldComponent extends Component
         }
       }
 
-      drawDynamicInBand(sum + 0.9999);
+      _drawDynamicInBand(
+        canvas,
+        state: state,
+        booms: booms,
+        activeVillagerCount: activeVillagerCount,
+        farmerDepth: farmerDepth,
+        maxBandDepth: sum + 0.9999,
+        minVisX: minVisX,
+        maxVisX: maxVisX,
+        minVisY: minVisY,
+        maxVisY: maxVisY,
+      );
     }
 
-    drawDynamicInBand(double.infinity);
+    _drawDynamicInBand(
+      canvas,
+      state: state,
+      booms: booms,
+      activeVillagerCount: activeVillagerCount,
+      farmerDepth: farmerDepth,
+      maxBandDepth: double.infinity,
+      minVisX: minVisX,
+      maxVisX: maxVisX,
+      minVisY: minVisY,
+      maxVisY: maxVisY,
+    );
 
     // Pass 2.5: Additive warm lantern, window & hearth light pools at dusk
     _atmospherePainter.drawDuskLightPools(
@@ -450,13 +476,30 @@ class IsometricDioramaWorldComponent extends Component
 
     // Pass 3: Action Queue numbered badges with crisp vector action icons
     if (state.actionQueue.isNotEmpty) {
+      for (final list in _queueStepsByPos.values) {
+        list.clear();
+        _queueStepListPool.add(list);
+      }
       _queueStepsByPos.clear();
       for (var i = 0; i < state.actionQueue.length; i++) {
         final action = state.actionQueue[i];
-        (_queueStepsByPos[action.target] ??= <({int step, ActionKind kind})>[])
-            .add((step: i + 1, kind: action.kind));
+        var stepList = _queueStepsByPos[action.target];
+        if (stepList == null) {
+          stepList = _queueStepListPool.isNotEmpty
+              ? _queueStepListPool.removeLast()
+              : <({int step, ActionKind kind})>[];
+          _queueStepsByPos[action.target] = stepList;
+        }
+        stepList.add((step: i + 1, kind: action.kind));
       }
       for (final entry in _queueStepsByPos.entries) {
+        final worldPos = iso.tileCenterToWorld(entry.key);
+        if (worldPos.x < minVisX ||
+            worldPos.x > maxVisX ||
+            worldPos.y < minVisY ||
+            worldPos.y > maxVisY) {
+          continue;
+        }
         _structuresPainter.drawQueueMarkers(
           canvas,
           entry.key,
@@ -514,6 +557,72 @@ class IsometricDioramaWorldComponent extends Component
       animTime: _animTime,
     );
     _fxPainter.drawFloatingVfx(canvas, _vfx);
+  }
+
+  void _drawDynamicInBand(
+    Canvas canvas, {
+    required GameState state,
+    required List<ProductId> booms,
+    required int activeVillagerCount,
+    required double farmerDepth,
+    required double maxBandDepth,
+    required double minVisX,
+    required double maxVisX,
+    required double minVisY,
+    required double maxVisY,
+  }) {
+    while (true) {
+      var bestId = -1;
+      var bestDepth = double.infinity;
+      for (var i = 0; i < activeVillagerCount; i++) {
+        if (_villagersDrawn[i]) continue;
+        final d = _villagers[i].gx + 0.05;
+        if (d <= maxBandDepth && d < bestDepth) {
+          bestDepth = d;
+          bestId = i;
+        }
+      }
+      if (!_farmerDrawn &&
+          farmerDepth <= maxBandDepth &&
+          farmerDepth < bestDepth) {
+        bestDepth = farmerDepth;
+        bestId = 99;
+      }
+      if (bestId == -1) break;
+      if (bestId == 99) {
+        _farmerDrawn = true;
+        final fw = iso.gridToWorld(state.farmer.x, state.farmer.y);
+        if (fw.x >= minVisX &&
+            fw.x <= maxVisX &&
+            fw.y >= minVisY &&
+            fw.y <= maxVisY) {
+          _fxPainter.drawFarmer(
+            canvas,
+            state.farmer,
+            _animTime,
+            dayProgress: state.dayProgress,
+          );
+        }
+      } else {
+        _villagersDrawn[bestId] = true;
+        final villager = _villagers[bestId];
+        final vw = iso.gridToWorld(villager.gx, 0.0);
+        if (vw.x >= minVisX &&
+            vw.x <= maxVisX &&
+            vw.y >= minVisY &&
+            vw.y <= maxVisY) {
+          final boomHighlight =
+              booms.isNotEmpty ? booms[bestId % booms.length] : null;
+          _fxPainter.drawVillager(
+            canvas,
+            villager,
+            boomHighlight,
+            _animTime,
+            dayProgress: state.dayProgress,
+          );
+        }
+      }
+    }
   }
 
   void _drawOnboardingCue(Canvas canvas, GameState state) {

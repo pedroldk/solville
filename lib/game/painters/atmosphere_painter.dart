@@ -1,8 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/painting.dart'
-    show Alignment, Color, LinearGradient, Offset, Rect, Size;
+import 'package:flutter/painting.dart' show Color, Offset, Rect, Size;
 
 import '../../domain/iso/iso_projection.dart';
 import '../../domain/models/game_state.dart';
@@ -34,6 +33,8 @@ class AtmospherePainter {
   final ui.Paint _lightPoolPaint = ui.Paint()..blendMode = ui.BlendMode.plus;
   final ui.Paint _beamPaint = ui.Paint();
   final ui.Paint _fxPaint = ui.Paint();
+  final ui.Paint _cirrusPaint = ui.Paint();
+  final ui.Paint _rainMistPaint = ui.Paint();
   final ui.Path _beamPath = ui.Path();
   final ui.Path _moonPath = ui.Path();
   final ui.Path _isletPath = ui.Path();
@@ -44,10 +45,14 @@ class AtmospherePainter {
   double _cachedSkyH = -1;
   int _cachedSkyStep = -1;
   WeatherType? _cachedSkyWeather;
+  double _cachedMistH = -1;
 
   ui.Shader? _warmPoolShader;
   ui.Shader? _firePoolShader;
   ui.Shader? _sunCoronaShader;
+  ui.Shader? _horizonWarmShader;
+  ui.Shader? _goldenHorizonShader;
+  ui.Shader? _rainMistShader;
 
   Future<void> loadShaders() async {
     if (_shadersAttempted) return;
@@ -104,6 +109,26 @@ class AtmospherePainter {
       ],
       const <double>[0.0, 0.22, 0.56, 1.0],
     );
+    _horizonWarmShader ??= ui.Gradient.radial(
+      Offset.zero,
+      240.0,
+      const <Color>[
+        Color(0x40FFECA8),
+        Color(0x1CFFCC80),
+        Color(0x00FFCC80),
+      ],
+      const <double>[0.0, 0.52, 1.0],
+    );
+    _goldenHorizonShader ??= ui.Gradient.radial(
+      Offset.zero,
+      280.0,
+      const <Color>[
+        Color(0x58FFB74D),
+        Color(0x28FF8A65),
+        Color(0x00FF8A65),
+      ],
+      const <double>[0.0, 0.48, 1.0],
+    );
   }
 
   void drawSkyDome(
@@ -152,25 +177,81 @@ class AtmospherePainter {
       _cachedSkyWeather = weather;
 
       final colors = _resolveSkyPalette(p, weather);
-      _fallbackSkyPaint.shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: <Color>[colors.top, colors.mid, colors.horizon],
-        stops: const <double>[0.0, 0.56, 1.0],
-      ).createShader(Rect.fromLTWH(0, 0, w, h));
+      _fallbackSkyPaint.shader = ui.Gradient.linear(
+        Offset.zero,
+        Offset(0, h),
+        <Color>[colors.top, colors.mid, colors.horizon],
+        const <double>[0.0, 0.56, 1.0],
+      );
     }
     canvas.drawRect(Rect.fromLTWH(0, 0, w, h), _fallbackSkyPaint);
 
     _ensureCachedOriginShaders();
     final isRain = weather == WeatherType.gentleRain;
+    final minDim = math.min(w, h);
+    final sunArc = (p / 0.82).clamp(0.0, 1.0);
+    final sx = w * (0.18 + sunArc * 0.64);
+    final sy = h * (0.14 + 0.18 * math.pow((sunArc - 0.35) * 1.35, 2));
+
+    // Horizon aerial perspective & warm Mie azimuth glow under the sun
+    if (p < 0.84 && !isRain) {
+      final goldenPeak =
+          ((p - 0.50) / 0.20).clamp(0.0, 1.0) *
+          (1.0 - ((p - 0.74) / 0.12).clamp(0.0, 1.0));
+      final sunFade = 1.0 - ((p - 0.70) / 0.14).clamp(0.0, 1.0);
+      canvas.save();
+      canvas.translate(sx, h * 0.72);
+      canvas.scale(1.6, 0.65);
+      _fxPaint
+        ..shader = goldenPeak > 0.25
+            ? _goldenHorizonShader
+            : _horizonWarmShader
+        ..color = Color.fromRGBO(
+          255,
+          255,
+          255,
+          (0.45 + goldenPeak * 0.55) * sunFade,
+        );
+      canvas.drawCircle(Offset.zero, 260.0, _fxPaint);
+      _fxPaint.shader = null;
+      canvas.restore();
+    }
+
+    // Subtle high-altitude cirrus cloud wisps for depth
+    final cirrusAlpha = isRain
+        ? 0.14
+        : (p >= 0.80 ? 0.08 : 0.18);
+    _cirrusPaint.color = isRain
+        ? Color.fromRGBO(207, 216, 220, cirrusAlpha)
+        : (p >= 0.56 && p < 0.84
+            ? Color.fromRGBO(255, 224, 178, cirrusAlpha)
+            : Color.fromRGBO(255, 255, 255, cirrusAlpha));
+    for (var i = 0; i < 4; i++) {
+      final cx =
+          ((w * (0.12 + i * 0.26) + animTime * (2.6 + i * 0.5)) % (w + 180.0)) -
+          90.0;
+      final cy = h * (0.11 + (i % 3) * 0.075);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx, cy),
+          width: 150.0 + i * 24.0,
+          height: 11.0 + (i % 2) * 4.0,
+        ),
+        _cirrusPaint,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx + 38.0, cy + 3.0),
+          width: 110.0,
+          height: 8.0,
+        ),
+        _cirrusPaint,
+      );
+    }
 
     // Fallback Sun corona + disc (sets cleanly before crescent moon rises)
-    final minDim = math.min(w, h);
     if (p < 0.81 && !isRain) {
       final sunFade = (1.0 - ((p - 0.70) / 0.11).clamp(0.0, 1.0));
-      final sunArc = (p / 0.82).clamp(0.0, 1.0);
-      final sx = w * (0.18 + sunArc * 0.64);
-      final sy = h * (0.14 + 0.18 * math.pow((sunArc - 0.35) * 1.35, 2));
 
       canvas.save();
       canvas.translate(sx, sy);
@@ -187,31 +268,35 @@ class AtmospherePainter {
     }
 
     // Fallback twilight stars & crescent moon rising after sunset
-    if (p > 0.72 && !isRain) {
-      final starAlpha = ((p - 0.72) / 0.20).clamp(0.0, 1.0);
-      for (var i = 0; i < 18; i++) {
-        final sx = w * (((i * 73 + 19) % 97) / 97.0);
-        final sy = h * (0.06 + ((i * 41 + 7) % 52) / 100.0);
+    if (p > 0.70 && !isRain) {
+      final starAlpha = ((p - 0.70) / 0.22).clamp(0.0, 1.0);
+      for (var i = 0; i < 24; i++) {
+        final stx = w * (((i * 73 + 19) % 97) / 97.0);
+        final sty = h * (0.05 + ((i * 41 + 7) % 54) / 100.0);
         final twinkle = 0.55 + 0.45 * math.sin(animTime * 2.1 + i * 1.3);
         _fxPaint.color = Color.fromRGBO(
           255,
           248,
           225,
-          0.72 * twinkle * starAlpha,
+          (i % 4 == 0 ? 0.80 : 0.55) * twinkle * starAlpha,
         );
-        canvas.drawCircle(Offset(sx, sy), (i % 3 == 0) ? 1.8 : 1.1, _fxPaint);
+        canvas.drawCircle(
+          Offset(stx, sty),
+          (i % 3 == 0) ? 1.8 : 1.1,
+          _fxPaint,
+        );
       }
 
-      if (p > 0.81) {
-        final moonAlpha = ((p - 0.81) / 0.13).clamp(0.0, 1.0);
+      if (p > 0.80) {
+        final moonAlpha = ((p - 0.80) / 0.14).clamp(0.0, 1.0);
         final mx = w * 0.78;
         final my = h * 0.18;
-        _fxPaint.color = Color.fromRGBO(220, 232, 255, 0.22 * moonAlpha);
+        _fxPaint.color = Color.fromRGBO(220, 232, 255, 0.24 * moonAlpha);
         canvas.drawCircle(Offset(mx, my), 30.0, _fxPaint);
         _moonPath
           ..reset()
           ..addOval(Rect.fromCircle(center: Offset(mx, my), radius: 13.0));
-        _fxPaint.color = Color.fromRGBO(240, 246, 255, 0.90 * moonAlpha);
+        _fxPaint.color = Color.fromRGBO(240, 246, 255, 0.92 * moonAlpha);
         canvas.drawPath(_moonPath, _fxPaint);
       }
     }
@@ -686,43 +771,90 @@ class AtmospherePainter {
     double animTime,
   ) {
     final isRain = weather == WeatherType.gentleRain;
+    final sunArc = (p / 0.82).clamp(0.0, 1.0);
+    final sunX = w * (0.18 + sunArc * 0.64);
+    final sunY = h * (0.14 + 0.18 * math.pow((sunArc - 0.35) * 1.35, 2));
 
-    // Gentle sunlit diagonal god-rays from top-left
-    if (!isRain && p < 0.84) {
-      final rayStrength = (1.0 - ((p - 0.68) / 0.16).clamp(0.0, 1.0));
+    // Sun-tracked volumetric god-rays fanning outward from the solar arc
+    if (!isRain && p < 0.86) {
+      final rayStrength = (1.0 - ((p - 0.68) / 0.18).clamp(0.0, 1.0));
+      final goldenPeak =
+          ((p - 0.52) / 0.20).clamp(0.0, 1.0) *
+          (1.0 - ((p - 0.76) / 0.14).clamp(0.0, 1.0));
       final pulse = 0.85 + 0.15 * math.sin(animTime * 0.7);
       _beamPaint.color = Color.fromRGBO(
         255,
-        245,
-        204,
-        0.065 * rayStrength * pulse,
+        (244 - goldenPeak * 46).round(),
+        (202 - goldenPeak * 85).round(),
+        (0.055 + 0.035 * goldenPeak) * rayStrength * pulse,
       );
-      for (var i = 0; i < 3; i++) {
-        final sx = w * (0.04 + i * 0.22);
-        final bw = w * (0.12 + i * 0.03);
+      for (var i = 0; i < 4; i++) {
+        final spread = -0.52 + i * 0.34;
+        final endX = sunX + spread * w * 0.85;
+        final bw = w * (0.08 + i * 0.02);
         _beamPath
           ..reset()
-          ..moveTo(sx, 0)
-          ..lineTo(sx + bw, 0)
-          ..lineTo(sx + bw + h * 0.65, h)
-          ..lineTo(sx + h * 0.55, h)
+          ..moveTo(sunX - 10.0, sunY)
+          ..lineTo(sunX + 10.0, sunY)
+          ..lineTo(endX + bw, h)
+          ..lineTo(endX - bw * 0.4, h)
           ..close();
         canvas.drawPath(_beamPath, _beamPaint);
       }
     }
 
-    // Golden-hour / twilight / rain color grading wash
+    // Golden-hour / twilight / cozy misty rain color grading wash
     if (isRain) {
-      _fxPaint.color = const Color(0x16607D8B);
-      canvas.drawRect(Rect.fromLTWH(0, 0, w, h), _fxPaint);
-    } else if (p >= 0.58 && p < 0.84) {
-      final t = math.sin(((p - 0.58) / 0.26).clamp(0.0, 1.0) * math.pi);
-      _fxPaint.color = Color.fromRGBO(255, 183, 77, 0.075 * t);
+      if (_rainMistShader == null || _cachedMistH != h) {
+        _cachedMistH = h;
+        _rainMistShader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(0, h),
+          const <Color>[
+            Color(0x12607D8B),
+            Color(0x28546E7A),
+          ],
+          const <double>[0.18, 1.0],
+        );
+      }
+      _rainMistPaint.shader = _rainMistShader;
+      canvas.drawRect(Rect.fromLTWH(0, 0, w, h), _rainMistPaint);
+    } else if (p >= 0.56 && p < 0.84) {
+      final t = math.sin(((p - 0.56) / 0.28).clamp(0.0, 1.0) * math.pi);
+      _fxPaint.color = Color.fromRGBO(255, 183, 77, 0.085 * t);
       canvas.drawRect(Rect.fromLTWH(0, 0, w, h), _fxPaint);
     } else if (p >= 0.84) {
       final t = ((p - 0.84) / 0.16).clamp(0.0, 1.0);
-      _fxPaint.color = Color.fromRGBO(26, 35, 126, 0.16 * t);
+      _fxPaint.color = Color.fromRGBO(24, 34, 118, 0.17 * t);
       canvas.drawRect(Rect.fromLTWH(0, 0, w, h), _fxPaint);
     }
+
+    // Soft dusk firefly bokeh glow motes
+    if (!isRain && p > 0.72) {
+      final duskAlpha = ((p - 0.72) / 0.20).clamp(0.0, 1.0);
+      for (var i = 0; i < 8; i++) {
+        final fx = w * (0.14 + i * 0.11) + math.sin(animTime * 0.8 + i) * 18.0;
+        final fy =
+            h * (0.44 + (i % 3) * 0.14) +
+            math.cos(animTime * 0.7 + i * 1.4) * 12.0;
+        final pulse = 0.45 + 0.55 * math.sin(animTime * 2.6 + i * 1.9);
+        _fxPaint.color = Color.fromRGBO(
+          255,
+          224,
+          112,
+          0.14 * pulse * duskAlpha,
+        );
+        canvas.drawCircle(Offset(fx, fy), 6.0, _fxPaint);
+      }
+    }
+  }
+
+  void dispose() {
+    _skyShader?.dispose();
+    _skyShader = null;
+    _atmoShader?.dispose();
+    _atmoShader = null;
+    _skyProgram = null;
+    _atmoProgram = null;
   }
 }

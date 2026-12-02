@@ -15,7 +15,7 @@ import '../../domain/models/tile_state.dart';
 /// Uses a bounded LRU [TextPainter] cache and pre-allocated [Paint]/[Path]
 /// objects to eliminate per-frame allocations in the render loop.
 abstract final class CanvasDrawHelpers {
-  static const int _maxTextCacheEntries = 256;
+  static const int _maxTextCacheEntries = 128;
   static final LinkedHashMap<(String, TextStyle), TextPainter> _textCache =
       LinkedHashMap<(String, TextStyle), TextPainter>();
 
@@ -68,12 +68,7 @@ abstract final class CanvasDrawHelpers {
   );
   static const TextStyle _hungryEmojiTextStyle = TextStyle(fontSize: 11);
 
-  static void drawCenteredText(
-    Canvas canvas,
-    String text,
-    Offset center,
-    TextStyle style,
-  ) {
+  static TextPainter _getTextPainter(String text, TextStyle style) {
     final key = (text, style);
     var tp = _textCache.remove(key);
     if (tp == null) {
@@ -82,10 +77,28 @@ abstract final class CanvasDrawHelpers {
         textDirection: TextDirection.ltr,
       )..layout();
       if (_textCache.length >= _maxTextCacheEntries) {
-        _textCache.remove(_textCache.keys.first);
+        final evicted = _textCache.remove(_textCache.keys.first);
+        evicted?.dispose();
       }
     }
     _textCache[key] = tp;
+    return tp;
+  }
+
+  static void clearTextCache() {
+    for (final tp in _textCache.values) {
+      tp.dispose();
+    }
+    _textCache.clear();
+  }
+
+  static void drawCenteredText(
+    Canvas canvas,
+    String text,
+    Offset center,
+    TextStyle style,
+  ) {
+    final tp = _getTextPainter(text, style);
     tp.paint(
       canvas,
       Offset(center.dx - tp.width * 0.5, center.dy - tp.height * 0.5),
@@ -123,7 +136,8 @@ abstract final class CanvasDrawHelpers {
     double y,
     String text,
   ) {
-    final width = math.max(42.0, text.length * 6.8 + 16.0);
+    final tp = _getTextPainter(text, _statusPillTextStyle);
+    final width = math.max(42.0, tp.width + 16.0);
     final r = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(x, y), width: width, height: 21),
       const Radius.circular(10.5),
@@ -132,7 +146,7 @@ abstract final class CanvasDrawHelpers {
     canvas.drawRRect(r, _pillFillPaint);
     canvas.drawRRect(r.deflate(1.2), _pillInnerHighlight);
     canvas.drawRRect(r, _pillStrokePaint);
-    drawCenteredText(canvas, text, Offset(x, y), _statusPillTextStyle);
+    tp.paint(canvas, Offset(x - tp.width * 0.5, y - tp.height * 0.5));
   }
 
   static void drawAnimalStatusBubble(

@@ -36,9 +36,27 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   double? _cameraTargetX;
   double? _cameraTargetY;
   double? _zoomTarget;
+  Offset? _lastPointerScreenPos;
+  Offset? _zoomAnchorScreen;
+  double? _zoomAnchorWorldX;
+  double? _zoomAnchorWorldY;
+
+  double _panVelocityX = 0.0;
+  double _panVelocityY = 0.0;
+  double _pendingPanVx = 0.0;
+  double _pendingPanVy = 0.0;
+  double _dragActiveTimer = 0.0;
+  double _elapsedTime = 0.0;
+  double _lastDragSampleTime = -1.0;
 
   final AtmospherePainter _atmospherePainter = AtmospherePainter();
   bool _dioramaLoaded = false;
+
+  @override
+  void onRemove() {
+    _atmospherePainter.dispose();
+    super.onRemove();
+  }
 
   @override
   void render(ui.Canvas canvas) {
@@ -112,7 +130,24 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
     controller.onRequestFocusTile = focusCameraOnTile;
   }
 
+  void _clearPanInertia() {
+    _panVelocityX = 0.0;
+    _panVelocityY = 0.0;
+    _pendingPanVx = 0.0;
+    _pendingPanVy = 0.0;
+    _dragActiveTimer = 0.0;
+    _lastDragSampleTime = -1.0;
+  }
+
+  void _clearZoomAnchor() {
+    _zoomAnchorScreen = null;
+    _zoomAnchorWorldX = null;
+    _zoomAnchorWorldY = null;
+  }
+
   void focusCameraOnTile(GridPos pos) {
+    _clearPanInertia();
+    _clearZoomAnchor();
     final w = iso.tileCenterToWorld(pos);
     final clamped = _clampCameraCoords(w.x, w.y - 12);
     _cameraTargetX = clamped.x;
@@ -126,6 +161,8 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   }
 
   void centerCameraOnFarm() {
+    _clearPanInertia();
+    _clearZoomAnchor();
     final focus = math.min(6.0, (controller.state.gridSize - 1) * 0.45);
     final w = iso.gridToWorld(focus, focus);
     _cameraTargetX = null;
@@ -134,6 +171,8 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   }
 
   void centerCameraOnFarmer() {
+    _clearPanInertia();
+    _clearZoomAnchor();
     final f = controller.state.farmer;
     final w = iso.gridToWorld(f.x, f.y);
     final clamped = _clampCameraCoords(w.x, w.y - 12);
@@ -152,13 +191,25 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   @override
   void update(double dt) {
     super.update(dt);
+    _elapsedTime += dt;
+    if (_dragActiveTimer > 0.0) {
+      _dragActiveTimer -= dt;
+      if (_dragActiveTimer <= 0.0) {
+        _panVelocityX = _pendingPanVx;
+        _panVelocityY = _pendingPanVy;
+        _pendingPanVx = 0.0;
+        _pendingPanVy = 0.0;
+      }
+    }
     controller.advanceFrame(dt);
     _updateKeyboardPan(dt);
     _updateSmoothCamera(dt);
   }
 
   void _updateSmoothCamera(double dt) {
-    final lerpFactor = 1.0 - math.exp(-10.0 * dt);
+    final posLerp = 1.0 - math.exp(-11.5 * dt);
+    final zoomLerp = 1.0 - math.exp(-16.0 * dt);
+
     if (_cameraTargetX != null && _cameraTargetY != null) {
       final pos = camera.viewfinder.position;
       final dx = _cameraTargetX! - pos.x;
@@ -169,20 +220,50 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
         _cameraTargetY = null;
       } else {
         _setCameraPosition(
-          pos.x + dx * lerpFactor,
-          pos.y + dy * lerpFactor,
+          pos.x + dx * posLerp,
+          pos.y + dy * posLerp,
           clamp: false,
         );
       }
+    } else if (_heldKeys.isEmpty &&
+        (_panVelocityX.abs() > 1.5 || _panVelocityY.abs() > 1.5)) {
+      final pos = camera.viewfinder.position;
+      final nextX = pos.x + _panVelocityX * dt;
+      final nextY = pos.y + _panVelocityY * dt;
+      final clamped = _clampCameraCoords(nextX, nextY);
+      _setCameraPosition(clamped.x, clamped.y, clamp: false);
+      if ((clamped.x - nextX).abs() > 0.01) _panVelocityX = 0.0;
+      if ((clamped.y - nextY).abs() > 0.01) _panVelocityY = 0.0;
+      final decay = math.exp(-7.8 * dt);
+      _panVelocityX *= decay;
+      _panVelocityY *= decay;
+    } else if (_panVelocityX != 0.0 || _panVelocityY != 0.0) {
+      _panVelocityX = 0.0;
+      _panVelocityY = 0.0;
     }
+
     if (_zoomTarget != null) {
       final z = camera.viewfinder.zoom;
       final dz = _zoomTarget! - z;
-      if (dz.abs() < 0.002) {
-        camera.viewfinder.zoom = _zoomTarget!;
+      final bool snapped = dz.abs() < 0.0015;
+      final double nextZoom = snapped ? _zoomTarget! : z + dz * zoomLerp;
+      camera.viewfinder.zoom = nextZoom;
+
+      if (_zoomAnchorScreen != null &&
+          _zoomAnchorWorldX != null &&
+          _zoomAnchorWorldY != null &&
+          size.x > 0 &&
+          size.y > 0) {
+        final targetCamX =
+            _zoomAnchorWorldX! - (_zoomAnchorScreen!.dx - size.x * 0.5) / nextZoom;
+        final targetCamY =
+            _zoomAnchorWorldY! - (_zoomAnchorScreen!.dy - size.y * 0.5) / nextZoom;
+        _setCameraPosition(targetCamX, targetCamY, clamp: true);
+      }
+
+      if (snapped) {
         _zoomTarget = null;
-      } else {
-        camera.viewfinder.zoom = z + dz * lerpFactor;
+        _clearZoomAnchor();
       }
     }
   }
@@ -208,6 +289,8 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
       dy += 1.0;
     }
     if (dx != 0.0 || dy != 0.0) {
+      _clearPanInertia();
+      _clearZoomAnchor();
       _cameraTargetX = null;
       _cameraTargetY = null;
       final invLen = (dx != 0.0 && dy != 0.0) ? math.sqrt1_2 : 1.0;
@@ -231,6 +314,7 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   }
 
   void handlePointerHover(Offset localPosition) {
+    _lastPointerScreenPos = localPosition;
     final pos = screenOffsetToTile(localPosition);
     controller.setHoveredTile(controller.state.inBounds(pos) ? pos : null);
   }
@@ -307,6 +391,7 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
 
   void handleScaleStart() {
     _pinchBaseZoom = camera.viewfinder.zoom;
+    _clearPanInertia();
     controller.resetPaintDrag();
     controller.notifyUserGestureForAudio();
   }
@@ -327,31 +412,79 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
 
     if ((scale - 1.0).abs() > 0.005) {
       _zoomTarget = null;
-      camera.viewfinder.zoom = (_pinchBaseZoom * scale).clamp(minZoom, maxZoom);
+      _clearZoomAnchor();
+      final prevZoom = camera.viewfinder.zoom;
+      final nextZoom = (_pinchBaseZoom * scale).clamp(minZoom, maxZoom);
+      if ((nextZoom - prevZoom).abs() > 0.0001 && size.x > 0 && size.y > 0) {
+        _scratchScreenVec.setValues(localFocalPoint.dx, localFocalPoint.dy);
+        final worldFocal = camera.globalToLocal(
+          _scratchScreenVec,
+          output: _scratchWorldVec,
+        );
+        camera.viewfinder.zoom = nextZoom;
+        final nextCamX =
+            worldFocal.x - (localFocalPoint.dx - size.x * 0.5) / nextZoom;
+        final nextCamY =
+            worldFocal.y - (localFocalPoint.dy - size.y * 0.5) / nextZoom;
+        _setCameraPosition(nextCamX, nextCamY);
+      } else {
+        camera.viewfinder.zoom = nextZoom;
+      }
     }
     if (focalPointDelta != Offset.zero) {
       _cameraTargetX = null;
       _cameraTargetY = null;
+      _clearZoomAnchor();
       final zoom = camera.viewfinder.zoom;
+      final dxWorld = -focalPointDelta.dx / zoom;
+      final dyWorld = -focalPointDelta.dy / zoom;
       final pos = camera.viewfinder.position;
-      _setCameraPosition(
-        pos.x - focalPointDelta.dx / zoom,
-        pos.y - focalPointDelta.dy / zoom,
-      );
+      _setCameraPosition(pos.x + dxWorld, pos.y + dyWorld);
+
+      final dtSample = _lastDragSampleTime >= 0.0
+          ? (_elapsedTime - _lastDragSampleTime).clamp(0.008, 0.05)
+          : 0.016;
+      _lastDragSampleTime = _elapsedTime;
+      if (focalPointDelta.distance > 1.0 && (scale - 1.0).abs() < 0.02) {
+        final instVx = (dxWorld / dtSample).clamp(-1400.0, 1400.0);
+        final instVy = (dyWorld / dtSample).clamp(-1400.0, 1400.0);
+        _pendingPanVx = _pendingPanVx * 0.45 + instVx * 0.55;
+        _pendingPanVy = _pendingPanVy * 0.45 + instVy * 0.55;
+        _dragActiveTimer = 0.055;
+      } else {
+        _pendingPanVx = 0.0;
+        _pendingPanVy = 0.0;
+      }
     }
   }
 
-  void handleMouseScroll(double scrollDeltaY) {
+  void handleMouseScroll(double scrollDeltaY, {Offset? focalPoint}) {
     controller.notifyUserGestureForAudio();
-    _zoomTarget = null;
-    final factor = scrollDeltaY < 0 ? 1.10 : 0.91;
-    camera.viewfinder.zoom = (camera.viewfinder.zoom * factor).clamp(
-      minZoom,
-      maxZoom,
-    );
+    _clearPanInertia();
+    _cameraTargetX = null;
+    _cameraTargetY = null;
+
+    final anchor = focalPoint ?? _lastPointerScreenPos;
+    if (anchor != null && size.x > 0 && size.y > 0) {
+      _scratchScreenVec.setValues(anchor.dx, anchor.dy);
+      final worldPt = camera.globalToLocal(
+        _scratchScreenVec,
+        output: _scratchWorldVec,
+      );
+      _zoomAnchorScreen = anchor;
+      _zoomAnchorWorldX = worldPt.x;
+      _zoomAnchorWorldY = worldPt.y;
+    } else {
+      _clearZoomAnchor();
+    }
+
+    final base = _zoomTarget ?? camera.viewfinder.zoom;
+    final factor = scrollDeltaY < 0 ? 1.12 : 0.89;
+    _zoomTarget = (base * factor).clamp(minZoom, maxZoom);
   }
 
   void adjustZoom(double factor) {
+    _clearZoomAnchor();
     final base = _zoomTarget ?? camera.viewfinder.zoom;
     _zoomTarget = (base * factor).clamp(minZoom, maxZoom);
   }

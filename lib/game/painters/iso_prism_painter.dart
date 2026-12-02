@@ -1,8 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:flutter/painting.dart' show Alignment, LinearGradient;
-
 import '../../domain/iso/iso_projection.dart';
 import '../../domain/models/catalog.dart';
 import '../../domain/models/game_state.dart';
@@ -24,14 +22,21 @@ class IsoPrismPainter {
 
   final Path _leftFacePath = Path();
   final Path _rightFacePath = Path();
+  final Path _leftFaceLocalPath = Path();
+  final Path _rightFaceLocalPath = Path();
   final Path _topFacePath = Path();
   final Path _turfLipPath = Path();
   final Path _cliffStrataPath = Path();
   final Path _vinePath = Path();
   final Path _islandShadowPath = Path();
+  final Path _causticPath = Path();
+  final Path _waterfallPath = Path();
+  final Path _bracketPath = Path();
 
   final Paint _tileBlitPaint = Paint()..filterQuality = FilterQuality.medium;
   final Paint _soilBlendPaint = Paint()..filterQuality = FilterQuality.medium;
+  final Paint _overlayBlitPaint = Paint()..filterQuality = FilterQuality.medium;
+  final Paint _shadowBlitPaint = Paint()..filterQuality = FilterQuality.low;
   final Paint _bevelPaint = Paint();
   final Paint _cliffDetailPaint = Paint();
   final Paint _cliffStrokePaint = Paint()
@@ -39,6 +44,13 @@ class IsoPrismPainter {
     ..strokeCap = StrokeCap.round;
   final Paint _turfPaint = Paint();
   final Paint _turfRimPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+  final Paint _causticPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+  final Paint _waterfallPaint = Paint();
+  final Paint _waterfallFoamPaint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.round;
 
@@ -90,6 +102,19 @@ class IsoPrismPainter {
     ..style = PaintingStyle.stroke
     ..strokeWidth = 2.6
     ..strokeCap = StrokeCap.round;
+  final Paint _hoverInnerStrokePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.3
+    ..strokeCap = StrokeCap.round;
+  final Paint _selectionRingPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.0
+    ..strokeCap = StrokeCap.round;
+  final Paint _bracketPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.2
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
 
   final Paint _islandShadowOuterPaint = Paint()..color = const Color(0x141A237E);
   final Paint _islandShadowMidPaint = Paint()..color = const Color(0x1C1A237E);
@@ -100,54 +125,64 @@ class IsoPrismPainter {
   Shader? _rightCliffShader;
   Shader? _hoverGlowValidShader;
   Shader? _hoverGlowInvalidShader;
+  Shader? _inspectedGlowShader;
 
   void _ensureCliffShaders() {
-    _leftCliffShader ??= const LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: <Color>[
+    _leftCliffShader ??= Gradient.linear(
+      const Offset(0, 0),
+      const Offset(0, 104),
+      const <Color>[
         Color(0xFFA97553),
         Color(0xFF8B583D),
         Color(0xFF694132),
       ],
-      stops: <double>[0.0, 0.48, 1.0],
-    ).createShader(const Rect.fromLTWH(-52, 0, 56, 104));
+      const <double>[0.0, 0.48, 1.0],
+    );
 
-    _rightCliffShader ??= const LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: <Color>[
+    _rightCliffShader ??= Gradient.linear(
+      const Offset(0, 0),
+      const Offset(0, 104),
+      const <Color>[
         Color(0xFF7D503C),
         Color(0xFF613B2F),
         Color(0xFF472A27),
       ],
-      stops: <double>[0.0, 0.50, 1.0],
-    ).createShader(const Rect.fromLTWH(-2, 0, 56, 104));
+      const <double>[0.0, 0.50, 1.0],
+    );
 
     _hoverGlowValidShader ??= Gradient.radial(
       Offset.zero,
       46.0,
-      const <Color>[Color(0x55FFF59D), Color(0x18FFCA28), Color(0x00FFCA28)],
+      const <Color>[Color(0x66FFF59D), Color(0x22FFCA28), Color(0x00FFCA28)],
       const <double>[0.0, 0.58, 1.0],
     );
     _hoverGlowInvalidShader ??= Gradient.radial(
       Offset.zero,
       46.0,
-      const <Color>[Color(0x48EF9A9A), Color(0x18E53935), Color(0x00E53935)],
+      const <Color>[Color(0x52EF9A9A), Color(0x1CE53935), Color(0x00E53935)],
+      const <double>[0.0, 0.58, 1.0],
+    );
+    _inspectedGlowShader ??= Gradient.radial(
+      Offset.zero,
+      44.0,
+      const <Color>[Color(0x4481D4FA), Color(0x1829B6F6), Color(0x0029B6F6)],
       const <double>[0.0, 0.58, 1.0],
     );
   }
 
   /// Draws a soft feathered cloud-cushion & atmospheric shadow beneath the
-  /// floating sky-island, shifting subtly with the sun angle.
+  /// floating sky-island, shifting dynamically with the sun arc.
   void drawIslandDropShadow(
     Canvas canvas,
     int gridSize,
     double dayProgress,
   ) {
+    _cache.ensureBuilt();
     final hw = iso.tileWidth * 0.5;
     final hh = iso.tileHeight * 0.5;
-    final sunOffsetX = (dayProgress - 0.45) * 20.0;
+    final sunArc = (dayProgress / 0.82).clamp(0.0, 1.0);
+    final sunOffsetX = (0.45 - sunArc) * 34.0;
+    final shadowStretch = 1.0 + (dayProgress - 0.42).abs() * 0.25;
     const dropY = 76.0;
 
     final topX = sunOffsetX;
@@ -161,7 +196,18 @@ class IsoPrismPainter {
 
     final midCenterY = (topY + bottomY) * 0.5;
     final spanW = (rightX - leftX);
-    final spanH = (bottomY - topY);
+    final spanH = (bottomY - topY) * shadowStretch;
+
+    final isDusk = dayProgress >= 0.72;
+    _islandShadowOuterPaint.color = isDusk
+        ? const Color(0x1E121858)
+        : const Color(0x141A237E);
+    _islandShadowMidPaint.color = isDusk
+        ? const Color(0x28121858)
+        : const Color(0x1C1A237E);
+    _islandShadowInnerPaint.color = isDusk
+        ? const Color(0x30121858)
+        : const Color(0x241A237E);
 
     // Feathered elliptical sky-shadow cushion (no harsh sharp corners)
     canvas.drawOval(
@@ -234,6 +280,7 @@ class IsoPrismPainter {
     List<TileState>? tiles,
     double dayProgress = 0.35,
     bool hoverValid = true,
+    bool isInspected = false,
   }) {
     _cache.ensureBuilt();
     _ensureCliffShaders();
@@ -322,10 +369,14 @@ class IsoPrismPainter {
     }
 
     // 2. Blit cached 2× supersampled painterly top diamond
-    _blitTileSurface(canvas, cx, cy, pos, tile);
+    _blitTileSurface(canvas, cx, cy, pos, tile, animTime);
 
     // 2.5 Gentle macro sunlit swath undulation across grass + bridging stepping stones
-    if (tile.ground == GroundType.grass) {
+    if (tile.landmark == LandmarkKind.oasisFountain) {
+      _drawAnimatedWaterCaustics(canvas, cx, cy, hw, hh, animTime);
+    } else if (tile.structure == StructureType.well) {
+      _drawWellWaterShimmer(canvas, cx, cy, animTime);
+    } else if (tile.ground == GroundType.grass) {
       final wave = math.sin(pos.x * 0.55 + pos.y * 0.42);
       if (wave.abs() > 0.14) {
         _bevelPaint
@@ -378,7 +429,9 @@ class IsoPrismPainter {
       case GroundType.weeds:
         _drawDynamicWeedDetails(canvas, cx, cy, pos, animTime);
       case GroundType.grass:
-        _drawDynamicGrassAccent(canvas, cx, cy, pos, animTime);
+        if (tile.landmark != LandmarkKind.oasisFountain) {
+          _drawDynamicGrassAccent(canvas, cx, cy, pos, animTime);
+        }
       case GroundType.stonePath:
       case GroundType.cobbleLane:
         break;
@@ -386,9 +439,9 @@ class IsoPrismPainter {
 
     // 5. Charming low rustic rail fence along NW meadow rim & lane entrance post
     if (pos.x == 0 && pos.y > 0 && tile.structure == StructureType.none) {
-      _drawNorthwestRimFence(canvas, leftX, leftY, topX, topY, pos);
+      _drawNorthwestRimFence(canvas, leftX, leftY, topX, topY, pos, dayProgress);
     } else if (pos.x == 0 && pos.y == 0) {
-      _drawLaneWelcomePost(canvas, leftX, leftY);
+      _drawLaneWelcomePost(canvas, leftX, leftY, dayProgress);
     }
 
     // 5.5 Overflowing corner foliage/flowers & floating cliff pebbles on island tips
@@ -406,11 +459,12 @@ class IsoPrismPainter {
         rightX: rightX,
         rightY: rightY,
         animTime: animTime,
+        dayProgress: dayProgress,
       );
     }
 
-    // 6. Sprinkler coverage preview & Hover highlight
-    if (isInSprinklerPreview || isHovered) {
+    // 6. Sprinkler coverage preview, Inspected & Tactile Hover + Smart-Action Preview Ring
+    if (isInSprinklerPreview || isHovered || isInspected) {
       _topFacePath
         ..reset()
         ..moveTo(topX, topY)
@@ -432,6 +486,35 @@ class IsoPrismPainter {
       canvas.drawPath(_topFacePath, _sprinklerStrokePaint);
     }
 
+    if (isInspected && !isHovered) {
+      canvas.save();
+      canvas.translate(cx, cy);
+      _hoverFillPaint.shader = _inspectedGlowShader;
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: 76, height: 38),
+        _hoverFillPaint,
+      );
+      canvas.restore();
+      _hoverFillPaint.shader = null;
+
+      final pulse = 0.78 + 0.22 * math.sin(animTime * 3.8);
+      _hoverStrokePaint.color = Color.fromRGBO(129, 212, 250, 0.88 * pulse);
+      canvas.drawPath(_topFacePath, _hoverStrokePaint);
+      _drawSelectionCornerBrackets(
+        canvas,
+        topX: topX,
+        topY: topY,
+        rightX: rightX,
+        rightY: rightY,
+        bottomX: bottomX,
+        bottomY: bottomY,
+        leftX: leftX,
+        leftY: leftY,
+        color: Color.fromRGBO(225, 245, 254, 0.92 * pulse),
+        inset: 3.0 + (1.0 - pulse) * 3.0,
+      );
+    }
+
     if (isHovered) {
       canvas.save();
       canvas.translate(cx, cy);
@@ -443,12 +526,63 @@ class IsoPrismPainter {
         _hoverFillPaint,
       );
       canvas.restore();
+      _hoverFillPaint.shader = null;
 
-      final pulse = 0.72 + 0.28 * math.sin(animTime * 5.2);
+      final pulse = 0.76 + 0.24 * math.sin(animTime * 5.2);
       _hoverStrokePaint.color = hoverValid
-          ? Color.fromRGBO(255, 241, 118, 0.92 * pulse)
-          : Color.fromRGBO(229, 57, 53, 0.92 * pulse);
+          ? Color.fromRGBO(255, 238, 88, 0.94 * pulse)
+          : Color.fromRGBO(229, 57, 53, 0.94 * pulse);
       canvas.drawPath(_topFacePath, _hoverStrokePaint);
+
+      _hoverInnerStrokePaint.color = hoverValid
+          ? Color.fromRGBO(255, 255, 255, 0.72 * pulse)
+          : Color.fromRGBO(255, 205, 210, 0.72 * pulse);
+      canvas.drawPath(_topFacePath, _hoverInnerStrokePaint);
+
+      // Tactile corner bracket chevrons + smart-action preview ring
+      _drawSelectionCornerBrackets(
+        canvas,
+        topX: topX,
+        topY: topY,
+        rightX: rightX,
+        rightY: rightY,
+        bottomX: bottomX,
+        bottomY: bottomY,
+        leftX: leftX,
+        leftY: leftY,
+        color: hoverValid
+            ? Color.fromRGBO(255, 249, 196, 0.96 * pulse)
+            : Color.fromRGBO(255, 138, 128, 0.96 * pulse),
+        inset: 4.0 + math.sin(animTime * 5.2) * 1.6,
+      );
+
+      final ringBreath = 1.0 + math.sin(animTime * 4.8) * 0.08;
+      _selectionRingPaint
+        ..color = hoverValid
+            ? Color.fromRGBO(255, 245, 157, 0.78 * pulse)
+            : Color.fromRGBO(239, 83, 80, 0.78 * pulse)
+        ..strokeWidth = 2.0;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx, cy),
+          width: 44.0 * ringBreath,
+          height: 22.0 * ringBreath,
+        ),
+        _selectionRingPaint,
+      );
+      _selectionRingPaint
+        ..color = hoverValid
+            ? Color.fromRGBO(255, 255, 255, 0.65 * pulse)
+            : Color.fromRGBO(255, 205, 210, 0.65 * pulse)
+        ..strokeWidth = 1.2;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx, cy),
+          width: 32.0 * ringBreath,
+          height: 16.0 * ringBreath,
+        ),
+        _selectionRingPaint,
+      );
     }
   }
 
@@ -458,6 +592,7 @@ class IsoPrismPainter {
     double cy,
     GridPos pos,
     TileState tile,
+    double animTime,
   ) {
     final hash = (pos.x * 31 + pos.y * 17).abs();
     final lw = _cache.logicalWidth;
@@ -473,6 +608,22 @@ class IsoPrismPainter {
       width: lw,
       height: lh,
     );
+
+    if (tile.landmark == LandmarkKind.oasisFountain &&
+        _cache.waterBase != null) {
+      canvas.drawImageRect(_cache.waterBase!, src, dst, _tileBlitPaint);
+      if (_cache.waterFoamOverlay != null) {
+        final foamPulse = 0.65 + 0.35 * math.sin(animTime * 2.4 + pos.x);
+        _overlayBlitPaint.color = Color.fromRGBO(255, 255, 255, foamPulse);
+        canvas.drawImageRect(
+          _cache.waterFoamOverlay!,
+          src,
+          dst,
+          _overlayBlitPaint,
+        );
+      }
+      return;
+    }
 
     switch (tile.ground) {
       case GroundType.grass:
@@ -516,7 +667,145 @@ class IsoPrismPainter {
             );
           }
         }
+        if (_cache.soilBevelOverlay != null) {
+          canvas.drawImageRect(
+            _cache.soilBevelOverlay!,
+            src,
+            dst,
+            _tileBlitPaint,
+          );
+        }
     }
+  }
+
+  void _blitShadowSprite(
+    Canvas canvas,
+    double cx,
+    double cy,
+    double width,
+    double height, {
+    double alpha = 1.0,
+  }) {
+    final sprite = _cache.shadowSprite;
+    if (sprite == null) return;
+    final src = Rect.fromLTWH(
+      0,
+      0,
+      PainterlyCache.shadowSpriteWidth * PainterlyCache.oversample,
+      PainterlyCache.shadowSpriteHeight * PainterlyCache.oversample,
+    );
+    final dst = Rect.fromCenter(
+      center: Offset(cx, cy),
+      width: width,
+      height: height,
+    );
+    _shadowBlitPaint.color = Color.fromRGBO(255, 255, 255, alpha);
+    canvas.drawImageRect(sprite, src, dst, _shadowBlitPaint);
+  }
+
+  void _drawAnimatedWaterCaustics(
+    Canvas canvas,
+    double cx,
+    double cy,
+    double hw,
+    double hh,
+    double animTime,
+  ) {
+    final t = animTime * 1.8;
+    _causticPaint
+      ..color = Color.fromRGBO(224, 247, 250, 0.34 + 0.14 * math.sin(t))
+      ..strokeWidth = 1.3;
+    for (var i = 0; i < 3; i++) {
+      final phase = t + i * 2.1;
+      final ox = math.sin(phase) * hw * 0.24;
+      final oy = math.cos(phase * 0.85) * hh * 0.18;
+      _causticPath
+        ..reset()
+        ..moveTo(cx - hw * 0.32 + ox, cy + oy)
+        ..quadraticBezierTo(
+          cx + ox * 0.4,
+          cy + oy - 3.5 * math.sin(phase + 1.0),
+          cx + hw * 0.32 + ox,
+          cy + oy,
+        );
+      canvas.drawPath(_causticPath, _causticPaint);
+    }
+
+    // Shoreline foam shimmer ring
+    final foamAlpha = 0.24 + 0.16 * math.sin(animTime * 2.5);
+    _causticPaint
+      ..color = Color.fromRGBO(255, 255, 255, foamAlpha)
+      ..strokeWidth = 1.1;
+    final expand = 1.0 + 0.04 * math.sin(animTime * 2.2);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, cy),
+        width: hw * 1.24 * expand,
+        height: hh * 1.24 * expand,
+      ),
+      _causticPaint,
+    );
+  }
+
+  void _drawWellWaterShimmer(
+    Canvas canvas,
+    double cx,
+    double cy,
+    double animTime,
+  ) {
+    final ripple = (animTime * 0.9) % 1.0;
+    _causticPaint
+      ..color = Color.fromRGBO(129, 212, 250, (1.0 - ripple) * 0.26)
+      ..strokeWidth = 1.1;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx + 10.0, cy + 9.0),
+        width: 10.0 + ripple * 12.0,
+        height: 5.0 + ripple * 6.0,
+      ),
+      _causticPaint,
+    );
+  }
+
+  void _drawSelectionCornerBrackets(
+    Canvas canvas, {
+    required double topX,
+    required double topY,
+    required double rightX,
+    required double rightY,
+    required double bottomX,
+    required double bottomY,
+    required double leftX,
+    required double leftY,
+    required Color color,
+    required double inset,
+  }) {
+    _bracketPaint.color = color;
+    const arm = 9.0;
+    final tx = topX;
+    final ty = topY + inset * 0.5;
+    final rx = rightX - inset;
+    final ry = rightY;
+    final bx = bottomX;
+    final by = bottomY - inset * 0.5;
+    final lx = leftX + inset;
+    final ly = leftY;
+
+    _bracketPath
+      ..reset()
+      ..moveTo(tx - arm, ty + arm * 0.5)
+      ..lineTo(tx, ty)
+      ..lineTo(tx + arm, ty + arm * 0.5)
+      ..moveTo(rx - arm, ry - arm * 0.5)
+      ..lineTo(rx, ry)
+      ..lineTo(rx - arm, ry + arm * 0.5)
+      ..moveTo(bx - arm, by - arm * 0.5)
+      ..lineTo(bx, by)
+      ..lineTo(bx + arm, by - arm * 0.5)
+      ..moveTo(lx + arm, ly - arm * 0.5)
+      ..lineTo(lx, ly)
+      ..lineTo(lx + arm, ly + arm * 0.5);
+    canvas.drawPath(_bracketPath, _bracketPaint);
   }
 
   void _drawAutoTiledSoilBorders(
@@ -644,9 +933,16 @@ class IsoPrismPainter {
     }
   }
 
-  void _drawLaneWelcomePost(Canvas canvas, double leftX, double leftY) {
+  void _drawLaneWelcomePost(
+    Canvas canvas,
+    double leftX,
+    double leftY,
+    double dayProgress,
+  ) {
     final px = leftX + 7;
     final py = leftY - 2;
+    final sunShift = (0.45 - (dayProgress / 0.82).clamp(0.0, 1.0)) * 5.0;
+    _blitShadowSprite(canvas, px + sunShift, py + 1.5, 16.0, 8.0, alpha: 0.72);
     _fenceShadePaint
       ..color = const Color(0xFF5D4037)
       ..strokeWidth = 4.2;
@@ -670,10 +966,13 @@ class IsoPrismPainter {
     required double rightX,
     required double rightY,
     required double animTime,
+    required double dayProgress,
   }) {
     final sway = math.sin(animTime * 1.4 + pos.x + pos.y) * 1.2;
+    final sunShift = (0.45 - (dayProgress / 0.82).clamp(0.0, 1.0)) * 4.5;
     if (pos.x == 0 && pos.y == gridSize - 1) {
       // West island corner wildflower & shrub spill
+      _blitShadowSprite(canvas, leftX + 4 + sunShift, leftY + 3, 18, 9, alpha: 0.65);
       _turfPaint.color = const Color(0xFF2E7D32);
       canvas.drawCircle(Offset(leftX + 5, leftY + 2), 6.2, _turfPaint);
       _turfPaint.color = const Color(0xFF66BB6A);
@@ -684,6 +983,7 @@ class IsoPrismPainter {
       canvas.drawCircle(Offset(leftX + 6, leftY + 1), 1.8, _turfPaint);
     } else if (pos.x == gridSize - 1 && pos.y == 0) {
       // East island corner shrub spill
+      _blitShadowSprite(canvas, rightX - 3 + sunShift, rightY + 3, 16, 8, alpha: 0.65);
       _turfPaint.color = const Color(0xFF2E7D32);
       canvas.drawCircle(Offset(rightX - 4, rightY + 2), 5.8, _turfPaint);
       _turfPaint.color = const Color(0xFF66BB6A);
@@ -692,6 +992,7 @@ class IsoPrismPainter {
       canvas.drawCircle(Offset(rightX - 2 + sway * 0.3, rightY - 2), 2.0, _turfPaint);
     } else if (pos.x == gridSize - 1 && pos.y == gridSize - 1) {
       // South front tip corner bush + 3 gently bobbing floating rock pebbles below cliff
+      _blitShadowSprite(canvas, bottomX + sunShift, bottomY + 4, 16, 8, alpha: 0.65);
       _turfPaint.color = const Color(0xFF2E7D32);
       canvas.drawCircle(Offset(bottomX, bottomY + 3), 5.6, _turfPaint);
       _turfPaint.color = const Color(0xFF66BB6A);
@@ -730,26 +1031,30 @@ class IsoPrismPainter {
     required double animTime,
   }) {
     final hash = pos.x * 23 + pos.y * 19;
-    final midX1 = leftX + (bottomX - leftX) * 0.34;
-    final midY1 = leftY + (bottomY - leftY) * 0.34;
-    final midX2 = leftX + (bottomX - leftX) * 0.68;
-    final midY2 = leftY + (bottomY - leftY) * 0.68;
+    final ldx = leftX - cx;
+    final ldy = leftY - cy;
+    final bdx = bottomX - cx;
+    final bdy = bottomY - cy;
+    final midX1 = ldx + (bdx - ldx) * 0.34;
+    final midY1 = ldy + (bdy - ldy) * 0.34;
+    final midX2 = ldx + (bdx - ldx) * 0.68;
+    final midY2 = ldy + (bdy - ldy) * 0.68;
     final jag1 = ((hash % 5) - 2) * 2.2;
     final jag2 = (((hash + 2) % 5) - 2) * 2.4;
 
-    _leftFacePath
+    _leftFaceLocalPath
       ..reset()
-      ..moveTo(leftX, leftY)
-      ..lineTo(bottomX, bottomY)
-      ..lineTo(bottomX, bottomY + d1)
+      ..moveTo(ldx, ldy)
+      ..lineTo(bdx, bdy)
+      ..lineTo(bdx, bdy + d1)
       ..lineTo(midX2, midY2 + (d0 * 0.32 + d1 * 0.68) + jag2)
       ..lineTo(midX1, midY1 + (d0 * 0.66 + d1 * 0.34) + jag1)
-      ..lineTo(leftX, leftY + d0)
+      ..lineTo(ldx, ldy + d0)
       ..close();
 
     canvas.save();
     canvas.translate(cx, cy);
-    canvas.clipPath(_leftFacePath.shift(Offset(-cx, -cy)));
+    canvas.clipPath(_leftFaceLocalPath);
     _bevelPaint
       ..shader = _leftCliffShader
       ..color = const Color(0xFFFFFFFF);
@@ -805,6 +1110,11 @@ class IsoPrismPainter {
       _cliffStrokePaint,
     );
 
+    // Crystal sky-spring waterfall cascading off the front cliff below the Well column
+    if (pos.x == 2) {
+      _drawCliffSpringWaterfall(canvas, (d0 + d1) * 0.5, animTime);
+    }
+
     canvas.restore();
 
     // Only draw vertical cliff corner crease at the front-most island tip
@@ -833,6 +1143,46 @@ class IsoPrismPainter {
     }
   }
 
+  void _drawCliffSpringWaterfall(Canvas canvas, double avgDepth, double animTime) {
+    final streamLen = avgDepth + 18.0;
+    _waterfallPath
+      ..reset()
+      ..moveTo(-29, 8)
+      ..lineTo(-17, 14)
+      ..lineTo(-16, 14 + streamLen)
+      ..lineTo(-30, 8 + streamLen)
+      ..close();
+    _waterfallPaint.color = const Color(0xB829B6F6);
+    canvas.drawPath(_waterfallPath, _waterfallPaint);
+
+    // Animated caustic water ribbons
+    _waterfallFoamPaint
+      ..color = const Color(0xCCF0FCFF)
+      ..strokeWidth = 1.6;
+    final flowOffset = (animTime * 22.0) % 14.0;
+    for (var i = 0; i < 3; i++) {
+      final y0 = 13.0 + ((i * 14.0 + flowOffset) % (streamLen - 8.0));
+      final x = -26.5 + i * 3.8;
+      canvas.drawLine(Offset(x, y0), Offset(x, y0 + 6.5), _waterfallFoamPaint);
+    }
+
+    // Foaming crest & misty spray at cliff lip
+    final mistPulse = 0.65 + 0.35 * math.sin(animTime * 4.0);
+    _waterfallPaint.color = Color.fromRGBO(224, 247, 250, 0.72 * mistPulse);
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(-23, 12), width: 14, height: 5.5),
+      _waterfallPaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(-23, 10 + streamLen * 0.72),
+        width: 18 + mistPulse * 4.0,
+        height: 8.0,
+      ),
+      _waterfallPaint,
+    );
+  }
+
   void _drawSculptedRightCliff(
     Canvas canvas, {
     required double cx,
@@ -848,26 +1198,30 @@ class IsoPrismPainter {
     required double animTime,
   }) {
     final hash = pos.x * 17 + pos.y * 29;
-    final midX1 = bottomX + (rightX - bottomX) * 0.34;
-    final midY1 = bottomY + (rightY - bottomY) * 0.34;
-    final midX2 = bottomX + (rightX - bottomX) * 0.68;
-    final midY2 = bottomY + (rightY - bottomY) * 0.68;
+    final bdx = bottomX - cx;
+    final bdy = bottomY - cy;
+    final rdx = rightX - cx;
+    final rdy = rightY - cy;
+    final midX1 = bdx + (rdx - bdx) * 0.34;
+    final midY1 = bdy + (rdy - bdy) * 0.34;
+    final midX2 = bdx + (rdx - bdx) * 0.68;
+    final midY2 = bdy + (rdy - bdy) * 0.68;
     final jag1 = ((hash % 5) - 2) * 2.2;
     final jag2 = (((hash + 3) % 5) - 2) * 2.4;
 
-    _rightFacePath
+    _rightFaceLocalPath
       ..reset()
-      ..moveTo(bottomX, bottomY)
-      ..lineTo(rightX, rightY)
-      ..lineTo(rightX, rightY + d0)
+      ..moveTo(bdx, bdy)
+      ..lineTo(rdx, rdy)
+      ..lineTo(rdx, rdy + d0)
       ..lineTo(midX2, midY2 + (d0 * 0.68 + d1 * 0.32) + jag2)
       ..lineTo(midX1, midY1 + (d0 * 0.34 + d1 * 0.66) + jag1)
-      ..lineTo(bottomX, bottomY + d1)
+      ..lineTo(bdx, bdy + d1)
       ..close();
 
     canvas.save();
     canvas.translate(cx, cy);
-    canvas.clipPath(_rightFacePath.shift(Offset(-cx, -cy)));
+    canvas.clipPath(_rightFaceLocalPath);
     _bevelPaint
       ..shader = _rightCliffShader
       ..color = const Color(0xFFFFFFFF);
@@ -960,11 +1314,16 @@ class IsoPrismPainter {
     _turfPaint.color = const Color(0xFF60A330);
     canvas.drawPath(_turfLipPath, _turfPaint);
 
-    // Sunlit lime highlight crest along top edge
+    // Seamless meadow-matching top blend strip + sunlit lime highlight crest
     _turfRimPaint
-      ..color = const Color(0xB3B2EB6E)
-      ..strokeWidth = 1.8;
-    canvas.drawLine(Offset(leftX + 1, leftY + 0.5), Offset(bottomX - 1, bottomY + 0.5), _turfRimPaint);
+      ..color = const Color(0xDD74B93D)
+      ..strokeWidth = 2.4;
+    canvas.drawLine(Offset(leftX + 0.5, leftY), Offset(bottomX - 0.5, bottomY), _turfRimPaint);
+
+    _turfRimPaint
+      ..color = const Color(0x99B2EB6E)
+      ..strokeWidth = 1.5;
+    canvas.drawLine(Offset(leftX + 1, leftY + 1.0), Offset(bottomX - 1, bottomY + 1.0), _turfRimPaint);
 
     // Swaying hanging ivy vine & cliff blossoms
     if (seed % 2 == 0) {
@@ -1035,6 +1394,12 @@ class IsoPrismPainter {
     _turfPaint.color = const Color(0xFF447B23);
     canvas.drawPath(_turfLipPath, _turfPaint);
 
+    // Seamless meadow transition rim along top edge of shaded right cliff
+    _turfRimPaint
+      ..color = const Color(0xCC66A735)
+      ..strokeWidth = 2.0;
+    canvas.drawLine(Offset(bottomX + 0.5, bottomY), Offset(rightX - 0.5, rightY), _turfRimPaint);
+
     if (seed % 2 == 1) {
       final vx = p2x;
       final vy = p2y + 7.0;
@@ -1067,16 +1432,21 @@ class IsoPrismPainter {
     double topX,
     double topY,
     GridPos pos,
+    double dayProgress,
   ) {
     final mx = (leftX + topX) * 0.5;
     final my = (leftY + topY) * 0.5;
+    final sunShiftX = (0.45 - (dayProgress / 0.82).clamp(0.0, 1.0)) * 5.0;
+    final shadowAlpha = dayProgress >= 0.78 ? 0.14 : 0.24;
 
-    // Subtle fence shadow on grass
-    _fenceShadePaint.strokeWidth = 3.0;
+    // Time-of-day directional fence shadow on grass
+    _fenceShadePaint
+      ..color = Color.fromRGBO(24, 32, 48, shadowAlpha)
+      ..strokeWidth = 3.2;
     canvas.drawLine(
-      Offset(leftX + 3, leftY + 1),
-      Offset(topX + 3, topY + 1),
-      _fenceShadePaint..color = const Color(0x22000000),
+      Offset(leftX + 3 + sunShiftX, leftY + 1.5),
+      Offset(topX + 3 + sunShiftX, topY + 1.5),
+      _fenceShadePaint,
     );
 
     // Rail bars
