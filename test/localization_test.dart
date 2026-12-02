@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -283,6 +286,282 @@ void main() {
           expect(find.text(questHeader), findsOneWidget);
           expect(find.text(sweepLabel), findsOneWidget);
           expect(find.text(soilTitle), findsOneWidget);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          controller.dispose();
+        }
+      },
+    );
+  });
+
+  group('ARB integrity, UK coverage, and leak guards', () {
+    Map<String, dynamic> loadArb(String filename) {
+      final file = File('lib/l10n/$filename');
+      expect(file.existsSync(), isTrue, reason: 'Missing ARB file $filename');
+      return jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+    }
+
+    Set<String> extractPlaceholders(String value) {
+      return RegExp(
+        r'\{([a-zA-Z0-9_]+)(?:,|\})',
+      ).allMatches(value).map((m) => m.group(1)!).toSet();
+    }
+
+    test(
+      'all 6 locales have complete keys, non-empty strings, and matching placeholders',
+      () {
+        final en = loadArb('app_en.arb');
+        final enKeys = en.keys.where((k) => !k.startsWith('@')).toList();
+        expect(enKeys.length, greaterThanOrEqualTo(493));
+
+        for (final file in <String>[
+          'app_pt.arb',
+          'app_fr.arb',
+          'app_es.arb',
+          'app_de.arb',
+        ]) {
+          final arb = loadArb(file);
+          final arbKeys = arb.keys.where((k) => !k.startsWith('@')).toSet();
+          expect(
+            arbKeys,
+            equals(enKeys.toSet()),
+            reason: '$file keys must exactly match app_en.arb',
+          );
+          for (final key in enKeys) {
+            final enVal = en[key] as String;
+            final locVal = arb[key] as String;
+            expect(
+              locVal.trim(),
+              isNotEmpty,
+              reason: '$file:$key must not be empty',
+            );
+            expect(
+              extractPlaceholders(locVal),
+              equals(extractPlaceholders(enVal)),
+              reason: '$file:$key placeholders must match app_en.arb',
+            );
+          }
+        }
+
+        final enGb = loadArb('app_en_GB.arb');
+        for (final entry in enGb.entries) {
+          if (entry.key.startsWith('@')) continue;
+          expect(
+            en.containsKey(entry.key),
+            isTrue,
+            reason: 'Unknown key ${entry.key} in app_en_GB.arb',
+          );
+          final gbVal = entry.value as String;
+          final enVal = en[entry.key] as String;
+          expect(gbVal.trim(), isNotEmpty);
+          expect(
+            extractPlaceholders(gbVal),
+            equals(extractPlaceholders(enVal)),
+            reason: 'app_en_GB.arb:${entry.key} placeholders must match en',
+          );
+        }
+      },
+    );
+
+    test(
+      'en_GB covers UK spellings (Cosy, maths, centre, neighbour, fulfil, licence)',
+      () {
+        final en = loadArb('app_en.arb');
+        final enGb = loadArb('app_en_GB.arb');
+        final mergedGb = <String, String>{
+          for (final e in en.entries)
+            if (!e.key.startsWith('@')) e.key: (enGb[e.key] ?? e.value) as String,
+        };
+
+        final usOnlyWords = RegExp(
+          r'\b(cozy|math|center|centered|neighbor|fulfill|license|licenses)\b',
+          caseSensitive: false,
+        );
+        for (final entry in mergedGb.entries) {
+          expect(
+            usOnlyWords.hasMatch(entry.value),
+            isFalse,
+            reason:
+                'en_GB leaked US spelling in ${entry.key}: "${entry.value}"',
+          );
+        }
+
+        final gbL10n = lookupAppLocalizations(const Locale('en', 'GB'));
+        expect(gbL10n.hudPassShort, equals('Cosy'));
+        expect(gbL10n.hudPassShortActive, equals('Cosy ✓'));
+        expect(gbL10n.sunPassTitle, equals('Solville Cosy Version'));
+        expect(gbL10n.shopTabSeeds, equals('🌱 Seed Licences'));
+        expect(gbL10n.dockCenterCameraTooltip, contains('Centre'));
+        expect(gbL10n.trophyVillageDarlingTitle, equals('Beloved Neighbour'));
+        expect(gbL10n.trophyVillageDarlingDesc, startsWith('Fulfil'));
+        expect(gbL10n.parentalGateSubtitle, contains('maths'));
+      },
+    );
+
+    test(
+      'non-English locales have zero untranslated English leaks or regional regressions',
+      () {
+        final en = loadArb('app_en.arb');
+        // Keys whose values are intentionally identical across languages
+        // (proper names, brand tags, universal symbols/units).
+        const allowedIdenticalKeys = <String>{
+          'appTitle',
+          'bgmCompactAudio',
+          'trendBoom',
+          'trendSurplus',
+          'pricingFair',
+          'toolSmart',
+          'toolCompost',
+          'villagerChefClara',
+          'hudMarketCompact',
+          'hudMarketFull',
+          'hudPassShort',
+          'hudPassShortActive',
+          'hudDayWeatherCompact',
+          'entitlementSunPass',
+          'entitlementTimeHoursMinutes',
+          'entitlementTimeMinutes',
+          'dockHarvestRipe',
+          'dockWaterDry',
+          'dockSeedLockedLabel',
+          'dockBuildLockedLabel',
+          'inspectorCompostTag',
+          'languageEnUs',
+          'languageEnGb',
+          'languagePtPt',
+          'languageFr',
+          'languageEs',
+          'languageDe',
+          'shopMaxBadge',
+          'shopSunPassBadge',
+          'shopItemSunPass',
+          'toastExpressOrderComplete',
+          'marketExpressTimer',
+          'inspectorCropGrowStatus',
+          'inspectorSoilCompostStatus',
+        };
+
+        final englishLeakWords = RegExp(
+          r'\b(harvest|watering|market|stall|barn|crate|crates|seed|seeds|license|licenses|untill|homestead|soundscape|trophy|trophies|unlock|unlocked|upgrade|upgrades|recipe|recipes|lifetime|neighbor|fulfill|sprinkler|rush|grown-up)\b',
+          caseSensitive: false,
+        );
+
+        for (final (code, file) in <(String, String)>[
+          ('pt', 'app_pt.arb'),
+          ('fr', 'app_fr.arb'),
+          ('es', 'app_es.arb'),
+          ('de', 'app_de.arb'),
+        ]) {
+          final arb = loadArb(file);
+          for (final entry in arb.entries) {
+            if (entry.key.startsWith('@')) continue;
+            final val = entry.value as String;
+            if (!allowedIdenticalKeys.contains(entry.key)) {
+              expect(
+                val,
+                isNot(equals(en[entry.key])),
+                reason: '$file:${entry.key} is identical to English',
+              );
+            }
+            final withoutPlaceholders = val.replaceAll(
+              RegExp(r'\{[^}]+\}'),
+              ' ',
+            );
+            // Allow "Upgrades" only inside German compound "Stufe-2-Upgrades"
+            final normalized = code == 'de'
+                ? withoutPlaceholders.replaceAll('Stufe-2-Upgrades', '')
+                : withoutPlaceholders;
+            expect(
+              englishLeakWords.hasMatch(normalized),
+              isFalse,
+              reason: '$file:${entry.key} contains English leak: "$val"',
+            );
+          }
+        }
+
+        // Strict PT-PT check (zero Brazilianisms / parsley false-friend)
+        final pt = loadArb('app_pt.arb');
+        final ptBrRegex = RegExp(
+          r'\b(você|vocês|salvar|tela|celular|grama|fazenda|salsa|amadurecendo|cozinhando|jogando)\b',
+          caseSensitive: false,
+        );
+        for (final entry in pt.entries) {
+          if (entry.key.startsWith('@')) continue;
+          expect(
+            ptBrRegex.hasMatch(entry.value as String),
+            isFalse,
+            reason: 'app_pt.arb:${entry.key} contains PT-BR/false-friend term',
+          );
+        }
+
+        // Spanish ¡!/¿? balance
+        final es = loadArb('app_es.arb');
+        for (final entry in es.entries) {
+          if (entry.key.startsWith('@')) continue;
+          final val = entry.value as String;
+          expect(
+            '¡'.allMatches(val).length,
+            equals('!'.allMatches(val).length),
+            reason: 'app_es.arb:${entry.key} unbalanced ¡/!: "$val"',
+          );
+          expect(
+            '¿'.allMatches(val).length,
+            equals('?'.allMatches(val).length),
+            reason: 'app_es.arb:${entry.key} unbalanced ¿/?: "$val"',
+          );
+        }
+
+        // French adaptiveSoundscapeSubtitle strips PC hint despite space before :
+        final frL10n = lookupAppLocalizations(const Locale('fr'));
+        expect(
+          frL10n.adaptiveSoundscapeSubtitle(isMobile: true),
+          isNot(contains('PC')),
+        );
+      },
+    );
+
+    testWidgets(
+      'renders HUD and Shop modal cleanly at 360x640 across all non-US locales',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        for (final (locale, shopBtn) in <(Locale, String)>[
+          (const Locale('en', 'GB'), 'Shop'),
+          (const Locale('pt', 'PT'), 'Loja'),
+          (const Locale('fr'), 'Boutique'),
+          (const Locale('es'), 'Tienda'),
+          (const Locale('de'), 'Laden'),
+        ]) {
+          final controller = SolvilleController(
+            soundService: CozySoundService(silentPlatformOutput: true),
+          );
+          await controller.initialize();
+          await controller.setAppLocale(locale);
+
+          await tester.pumpWidget(SolvilleApp(controller: controller));
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'HUD overflow at 360x640 for $locale',
+          );
+
+          await tester.tap(find.text(shopBtn));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 250));
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'Shop modal overflow at 360x640 for $locale',
+          );
+
+          await tester.tap(find.byIcon(Icons.close_rounded));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 250));
 
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();

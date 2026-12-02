@@ -116,7 +116,7 @@ extension SolvilleL10nX on AppLocalizations {
   String adaptiveSoundscapeSubtitle({required bool isMobile}) {
     if (!isMobile) return homesteadSoundscapeSubtitle;
     return homesteadSoundscapeSubtitle.replaceFirst(
-      RegExp(r'\s*\([^)]*\)(?=:?\s*$)'),
+      RegExp(r'\s*\([^)]*\)(?=\s*:?\s*$)'),
       '',
     );
   }
@@ -848,7 +848,7 @@ extension SolvilleL10nX on AppLocalizations {
       ('pt', 1) => '🐝 Melhor Amigo das Abelhas',
       ('fr', 1) => '🐝 Copain des Abeilles',
       ('es', 1) => '🐝 Amigo de las Abejas',
-      ('de', 1) => '🐝 Bienen-Bester-Freund',
+      ('de', 1) => '🐝 Bester Bienenfreund',
       (_, 1) => '🐝 Buzzy Bee Bestie',
       ('pt', 2) => '🌻 Superestrela do Sol',
       ('fr', 2) => '🌻 Superstar du Soleil',
@@ -856,7 +856,7 @@ extension SolvilleL10nX on AppLocalizations {
       ('de', 2) => '🌻 Sonnenschein-Superstar',
       (_, 2) => '🌻 Sunshine Superstar',
       ('pt', _) => '🌈 Campeão das Botas com Lama',
-      ('fr', _) => '🌈 Champion des Bottes Rigolotes',
+      ('fr', _) => '🌈 Champion des Bottes Boueuses',
       ('es', _) => '🌈 Campeón de Botas con Barro',
       ('de', _) => '🌈 Matschstiefel-Meister',
       (_, _) => '🌈 Muddy Boots Champion',
@@ -877,14 +877,14 @@ extension SolvilleL10nX on AppLocalizations {
       ('de', 1) => 'Sogar die Schmetterlinge haben geklatscht!',
       (_, 1) => 'Even the butterflies clapped!',
       ('pt', 2) => 'As galinhas deram 10/10 cacarejos!',
-      ('fr', 2) => 'Les poules te donnent 10/10 cot-cot !',
+      ('fr', 2) => 'Les poules vous donnent 10/10 cot-cot !',
       ('es', 2) => '¡Las gallinas te dieron 10/10 cacareos!',
       ('de', 2) => 'Die Hühner geben dir 10/10 Gackern!',
       (_, 2) => 'The chickens gave you 10/10 clucks!',
-      ('pt', _) => 'As minhocas felizes deram mais-cinco!',
-      ('fr', _) => 'Les vers tout contents t’ont fait un check !',
+      ('pt', _) => 'As minhocas felizes bateram mais-cinco!',
+      ('fr', _) => 'Les vers tout contents vous ont tapé dans la main !',
       ('es', _) => '¡Los gusanitos felices chocaron los cinco!',
-      ('de', _) => 'Glückliche Würmer gaben dir High-Five!',
+      ('de', _) => 'Fröhliche Würmer klatschten ab!',
       (_, _) => 'Happy worms gave you high-fives!',
     };
   }

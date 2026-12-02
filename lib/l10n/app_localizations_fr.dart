@@ -263,7 +263,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get buildFlowerArchDesc =>
-      'Arche traversable + +6% de bonus Charme au Marché.';
+      'Arche fleurie traversable + +6% Charme au Marché.';
 
   @override
   String get upgradeWater1Name => 'Arrosoir en Cuivre';
@@ -360,7 +360,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Gagnez 100 Sols au total en vendant à l\'Étal du Marché.';
 
   @override
-  String get trophyGreenThumbTitle => 'Main Verte Débutante';
+  String get trophyGreenThumbTitle => 'Apprenti Main Verte';
 
   @override
   String get trophyGreenThumbDesc =>
@@ -649,7 +649,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get inspectorKettleIdle =>
-      '🍯 Chaudron Artisanal • Au repos (prend des produits de la Grange ou apportez une caisse)';
+      '🍯 Chaudron Artisanal • Au repos (puise en Grange ou apportez une caisse)';
 
   @override
   String inspectorRotarySprinkler(String seconds) {
@@ -663,7 +663,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get inspectorLantern =>
-      '🏮 Lanterne de Jardin • +3% Charme pourboires';
+      '🏮 Lanterne de Jardin • +3% Charme des pourboires';
 
   @override
   String get inspectorFlowerArch =>
@@ -719,11 +719,11 @@ class AppLocalizationsFr extends AppLocalizations {
     int left,
     String compost,
   ) {
-    return '$emoji $name • Mûr ! Touchez pour récolter ($left rest.)$compost';
+    return '$emoji $name • À récolter ! Touchez ($left rest.)$compost';
   }
 
   @override
-  String get inspectorCropThirsty => ' (Assoiffé !)';
+  String get inspectorCropThirsty => ' (Soif !)';
 
   @override
   String inspectorCropGrowing(
@@ -739,7 +739,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get inspectorSoilComposted => ' • ✨ Composté (+35%)';
+  String get inspectorSoilComposted => ' • ✨ Compost (+35%)';
 
   @override
   String inspectorSoil(int x, int y, int moistPct, String compost) {
@@ -927,7 +927,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shopTabUpgrades => '⬆️ Améliorations';
 
   @override
-  String get shopTabSeeds => '🌱 Licences Graines';
+  String get shopTabSeeds => '🌱 Licences';
 
   @override
   String get shopTabBuild => '🏡 Bâtir & Animaux';
@@ -1215,7 +1215,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get toastPathBlocked => 'Chemin bloqué ! Ajustez le jardin.';
+  String get toastPathBlocked => 'Chemin bloqué ! Libérez le passage.';
 
   @override
   String get toastWaterRefilled => 'Arrosoir rempli !';
@@ -1350,7 +1350,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get parentalGateTitle => 'Vérification Parentale';
 
   @override
-  String get parentalGateSubtitle => 'Résous ce petit calcul pour continuer :';
+  String get parentalGateSubtitle =>
+      'Résolvez ce petit calcul pour continuer :';
 
   @override
   String parentalGateQuestion(int a, int b) {
@@ -1362,7 +1363,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get parentalGateWrong =>
-      'Ce n\'est pas tout à fait ça. Demande à un adulte !';
+      'Ce n\'est pas tout à fait ça. Demandez à un adulte !';
 
   @override
   String get parentalGateContinue => 'Continuer';
@@ -1528,7 +1529,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get quest10Hint =>
-      'Construisez un Poulailler Cozy ou agrandissez votre île.';
+      'Construisez un Poulailler Douillet ou agrandissez votre île avec un Acte.';
 
   @override
   String get dockSweepLabel => 'Balayer';
@@ -1742,43 +1743,41 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inspectorTapHomestead => 'Toucher : Audio & Paramètres';
 
   @override
-  String get inspectorTapOpenMarket => 'Toucher : Ouvrir Marché & Grange 📈';
+  String get inspectorTapOpenMarket => 'Toucher : Marché & Grange 📈';
 
   @override
-  String get inspectorTapSunPass => 'Toucher : Débloquer Version Cozy ☀️';
+  String get inspectorTapSunPass => 'Toucher : Débloquer Cozy ☀️';
 
   @override
-  String get inspectorTapRefill => 'Toucher : Remplir l\'Arrosoir 🪣';
+  String get inspectorTapRefill => 'Toucher : Remplir 🪣';
 
   @override
-  String get inspectorTapClaimLandmark => 'Toucher : Réclamer le Trésor ! 🗺️';
+  String get inspectorTapClaimLandmark => 'Toucher : Prendre Trésor ! 🗺️';
 
   @override
   String inspectorTapStockStall(int count) {
-    return 'Toucher : Exposer $count caisse(s) 🪙';
+    return 'Toucher : Exposer $count à l\'Étal 🪙';
   }
 
   @override
-  String get inspectorTapDeliverStall =>
-      'Toucher : Livrer les caisses à l\'Étal 🪙';
+  String get inspectorTapDeliverStall => 'Toucher : Livrer à l\'Étal 🪙';
 
   @override
   String inspectorTapStoreBarn(int count) {
-    return 'Toucher : Ranger $count caisse(s) en Grange';
+    return 'Toucher : Ranger $count en Grange';
   }
 
   @override
-  String get inspectorTapPickupBarn =>
-      'Toucher : Prendre des caisses en Grange 📦';
+  String get inspectorTapPickupBarn => 'Toucher : Prendre en Grange 📦';
 
   @override
   String inspectorTapHarvest(String emoji) {
-    return 'Toucher : Récolter caisse $emoji';
+    return 'Toucher : Récolter $emoji';
   }
 
   @override
   String inspectorTapPickupCrate(String emoji) {
-    return 'Toucher : Ramasser caisse $emoji';
+    return 'Toucher : Ramasser $emoji';
   }
 
   @override
@@ -1791,14 +1790,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String inspectorTapCombo3(String emoji) {
-    return 'Toucher 3× : Bêcher → Semer $emoji → Arroser';
+    return '3× : Bêcher → Semer $emoji → Arroser';
   }
 
   @override
   String get inspectorTapClearWeeds => 'Toucher : Désherber (+1☀️ & trésor)';
 
   @override
-  String get inspectorTapDig => 'Toucher : Bêcher la parcelle ⛏️';
+  String get inspectorTapDig => 'Toucher : Bêcher ⛏️';
 
   @override
   String inspectorTapSow(String emoji, String cost) {
@@ -1807,7 +1806,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String inspectorTapSowSmart(String emoji, String cost) {
-    return 'Toucher : Semer $emoji ($cost) — retoucher p/ Arroser';
+    return 'Toucher : Semer $emoji ($cost) → Arroser';
   }
 
   @override
@@ -1830,7 +1829,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inspectorTapUntill => 'Toucher : Remettre en herbe 🌿';
 
   @override
-  String get inspectorTapSwitchRecipe => 'Toucher : Changer de Recette 🔄';
+  String get inspectorTapSwitchRecipe => 'Toucher : Recette 🔄';
 
   @override
   String get inspectorGrowingWait => 'En croissance — revenez bientôt 🌱';
@@ -1839,11 +1838,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inspectorLaneWait => 'Allée du village (les clients passent ici)';
 
   @override
-  String get inspectorClearToBuild =>
-      'Libérez d\'abord la case pour construire';
+  String get inspectorClearToBuild => 'Libérez la case pour bâtir';
 
   @override
-  String get inspectorDigHint => 'Passez sur Malin (1) ou Graines (3)';
+  String get inspectorDigHint => 'Passez sur Auto (1) ou Graines (3)';
 
   @override
   String get inspectorWaterHint => 'Seule la terre bêchée s\'arrose';
@@ -1858,13 +1856,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inspectorTapInteract => 'Toucher pour interagir';
 
   @override
-  String get spotlightStepDig => '👇 1/3 : Toucher p/ Bêcher ⛏️';
+  String get spotlightStepDig => '👇 1/3 : Bêcher ⛏️';
 
   @override
-  String get spotlightStepPlant => '👇 2/3 : Toucher p/ Semer 🌱';
+  String get spotlightStepPlant => '👇 2/3 : Semer 🌱';
 
   @override
-  String get spotlightStepWater => '👇 3/3 : Toucher p/ Arroser 💧';
+  String get spotlightStepWater => '👇 3/3 : Arroser 💧';
 
   @override
   String get tutorialMayorBadge => '🌻 Guide du Maire Sunny';

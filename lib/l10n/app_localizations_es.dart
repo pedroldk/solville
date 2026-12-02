@@ -689,7 +689,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String inspectorBeeSynergy(int bonusPct) {
-    return ' (+$bonusPct% Sinergia Floral!)';
+    return ' (¡+$bonusPct% Sinergia Floral!)';
   }
 
   @override
@@ -929,7 +929,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get shopTabSeeds => '🌱 Licencias';
 
   @override
-  String get shopTabBuild => '🏡 Construir y Animales';
+  String get shopTabBuild => '🏡 Obras y Animales';
 
   @override
   String get shopFullyUpgraded => '¡Mejorado al máximo!';
@@ -1281,7 +1281,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String toastTrophyUnlocked(String title, int reward) {
-    return '🏆 Trofeo: $title (+$reward☀️)!';
+    return '🏆 ¡Trofeo: $title (+$reward☀️)!';
   }
 
   @override
@@ -1371,7 +1371,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String toastExpressOrderComplete(String villager, int bonus) {
-    return '⚡ $villager: +$bonus☀️!';
+    return '⚡ ¡$villager: +$bonus☀️!';
   }
 
   @override
@@ -1383,13 +1383,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get toastGoldenHarvest => '✨ ¡Dorada! 2× Sols';
 
   @override
-  String get toastVillageRushStarted => '🎪 ¡Hora Punta! 1,65×';
+  String get toastVillageRushStarted => '🎪 ¡Día de Feria! 1,65×';
 
   @override
   String get shopGlovesSpotlight => '✨ LLEVA 2×';
 
   @override
-  String get hudRushBadge => '🎪 RUSH';
+  String get hudRushBadge => '🎪 FERIA';
 
   @override
   String marketExpressHeading(String villager) {
@@ -1436,7 +1436,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get helpTipKettle => 'Caldero = Receta  •  Lavanda + Abejas = ⚡ Miel';
 
   @override
-  String get helpTipMarket => '🔥 Auge +45%  •  🏚️ Granero  •  🎪 Rush 1,65×';
+  String get helpTipMarket => '🔥 Auge +45%  •  🏚️ Granero  •  🎪 Feria 1,65×';
 
   @override
   String questGoalHeader(int step, int total, String title) {
@@ -1484,7 +1484,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get quest4Hint =>
-      'Cava 3 parches de hierbajos para descubrir tesoros ocultos.';
+      'Cava 3 matas de hierbajos para hallar tesoros ocultos.';
 
   @override
   String get quest5Title => 'Doble Capacidad';
@@ -1501,7 +1501,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Desbloquea semillas de Fresa Dulce en la Tienda y planta una.';
 
   @override
-  String get quest7Title => 'Suelo Vivo';
+  String get quest7Title => 'Tierra Viva';
 
   @override
   String get quest7Hint =>
@@ -1512,7 +1512,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get quest8Hint =>
-      'Coloca un Aspersor Rotatorio (6) para regar una zona 3×3.';
+      'Coloca un Aspersor Giratorio (6) para regar una zona 3×3.';
 
   @override
   String get quest9Title => 'Vecino Querido';
@@ -1752,7 +1752,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String inspectorTapStockStall(int count) {
-    return 'Toca: Poner $count caja(s) en Puesto 🪙';
+    return 'Toca: Exponer $count en Puesto 🪙';
   }
 
   @override
@@ -1760,7 +1760,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String inspectorTapStoreBarn(int count) {
-    return 'Toca: Guardar $count caja(s) en Granero';
+    return 'Toca: Guardar $count en Granero';
   }
 
   @override
@@ -1768,12 +1768,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String inspectorTapHarvest(String emoji) {
-    return 'Toca: Cosechar caja de $emoji';
+    return 'Toca: Cosechar $emoji';
   }
 
   @override
   String inspectorTapPickupCrate(String emoji) {
-    return 'Toca: Recoger caja de $emoji';
+    return 'Toca: Recoger $emoji';
   }
 
   @override
@@ -1786,7 +1786,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String inspectorTapCombo3(String emoji) {
-    return 'Toca 3×: Cavar → Sembrar $emoji → Regar';
+    return '3×: Cavar → Sembrar $emoji → Regar';
   }
 
   @override
@@ -1802,7 +1802,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String inspectorTapSowSmart(String emoji, String cost) {
-    return 'Toca: Sembrar $emoji ($cost) — toca otra vez p/ Regar';
+    return 'Toca: Sembrar $emoji ($cost) → Regar';
   }
 
   @override
@@ -1834,7 +1834,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get inspectorLaneWait => 'Calle del pueblo (pasean vecinos)';
 
   @override
-  String get inspectorClearToBuild => 'Despeja la parcela antes de construir';
+  String get inspectorClearToBuild => 'Despeja antes de construir';
 
   @override
   String get inspectorDigHint => 'Cambia a Auto (1) o Semillas (3)';
@@ -1852,16 +1852,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get inspectorTapInteract => 'Toca para interactuar';
 
   @override
-  String get spotlightStepDig => '👇 1/3: Toca p/ Cavar ⛏️';
+  String get spotlightStepDig => '👇 1/3: Toca y Cava ⛏️';
 
   @override
-  String get spotlightStepPlant => '👇 2/3: Toca p/ Sembrar 🌱';
+  String get spotlightStepPlant => '👇 2/3: Toca y Siembra 🌱';
 
   @override
-  String get spotlightStepWater => '👇 3/3: Toca p/ Regar 💧';
+  String get spotlightStepWater => '👇 3/3: Toca y Riega 💧';
 
   @override
-  String get tutorialMayorBadge => '🌻 Guía del Alcalde Sunny';
+  String get tutorialMayorBadge => '🌻 Guía de la Alcaldesa Sunny';
 
   @override
   String get tutorialShowMeBtn => '👇 Mostrar';
@@ -1875,5 +1875,5 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get toastTutorialReplayed =>
-      '🎓 ¡Tutorial reiniciado! Sigue los pasos del Alcalde Sunny.';
+      '🎓 ¡Tutorial reiniciado! Sigue los pasos de la Alcaldesa Sunny.';
 }

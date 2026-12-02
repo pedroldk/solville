@@ -129,7 +129,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get productBerryJam => 'Compota de Bagas';
 
   @override
-  String get productVillageSalsa => 'Salsa da Aldeia';
+  String get productVillageSalsa => 'Molho da Aldeia';
 
   @override
   String get productAutumnLatte => 'Latte de Outono';
@@ -646,7 +646,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get inspectorKettleIdle =>
-      '🍯 Caldeirão Artesanal • Inativo (puxa produtos do Celeiro ou traz uma caixa)';
+      '🍯 Caldeirão Artesanal • Inativo (usa produtos do Celeiro ou traz uma caixa)';
 
   @override
   String inspectorRotarySprinkler(String seconds) {
@@ -928,7 +928,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get shopTabSeeds => '🌱 Licenças';
 
   @override
-  String get shopTabBuild => '🏡 Construção e Animais';
+  String get shopTabBuild => '🏡 Obras e Animais';
 
   @override
   String get shopFullyUpgraded => 'Melhorado ao máximo!';
@@ -1134,14 +1134,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get helpSec5Body =>
-      'A tua ilha inicial de 11×11 pode crescer até 35×35 com Sols através da Loja ou do botão \"🏝️ Expandir Ilha\" no modo Construir (6)! Usa Limpar (7) para devolver solo lavrado, caminhos ou plantas a relva verde.';
+      'A tua ilha inicial de 11×11 pode crescer até 35×35 com Sols através da Loja ou do botão \"🏝️ Expandir Ilha\" no modo Construir (6)! Usa Limpar (7) para transformar solo lavrado, caminhos ou plantas em relva verde.';
 
   @override
   String get helpSec6Title => '🖥️ Controlos PC / Steam e 📱 Android';
 
   @override
   String get helpSec6Body =>
-      '• Tocar / Clique Esquerdo: Agendar ação (ou tocar na Casa/Banca para abrir menus)\n• Shift + Arrastar (PC): Passar sobre filas da horta para agendar ou limpar em lote\n• Clique Direito (PC) ou \"✕ Limpar\": Cancelar tarefas em fila\n• Arrastar / WASD / Setas: Mover a câmara isométrica\n• Pinça (Android) / Roda do Rato (PC): Zoom da câmara\n• Teclas 1–7: Ferramentas (7 = Limpar para Relva) • H: Colher Tudo • M: Música • Espaço/C: Centrar';
+      '• Tocar / Clique Esquerdo: Agendar ação (ou tocar na Casa/Banca para abrir menus)\n• Shift + Arrastar (PC): Varrer canteiros da horta para agendar ou limpar em lote\n• Clique Direito (PC) ou \"✕ Limpar\": Cancelar tarefas em fila\n• Arrastar / WASD / Setas: Mover a câmara isométrica\n• Pinça (Android) / Roda do Rato (PC): Zoom da câmara\n• Teclas 1–7: Ferramentas (7 = Limpar para Relva) • H: Colher Tudo • M: Música • Espaço/C: Centrar';
 
   @override
   String get toastSunnySurge =>
@@ -1264,7 +1264,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get toastVillageGrant =>
-      'O Presidente Sunny ofereceu um Subsídio da Aldeia de 25☀️!';
+      'A Presidente Sunny ofereceu um Subsídio da Aldeia de 25☀️!';
 
   @override
   String toastVillagerOrderComplete(String villager, int bonus) {
@@ -1307,7 +1307,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String toastPromptSunPass(String item) {
-    return '☀️ $item faz parte da Versão Cozy! Desbloqueia tudo para sempre com uma compra única.';
+    return '☀️ $item: incluído na Versão Cozy! Desbloqueia tudo para sempre com uma compra única.';
   }
 
   @override
@@ -1380,7 +1380,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get toastGoldenHarvest => '✨ Dourada! 2× Sols';
 
   @override
-  String get toastVillageRushStarted => '🎪 Hora de Ponta! 1,65×';
+  String get toastVillageRushStarted => '🎪 Dia de Feira! 1,65×';
 
   @override
   String get shopGlovesSpotlight => '✨ LEVA 2×';
@@ -1647,7 +1647,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String inspectorKettleIdleStatus(String formula) {
-    return 'Receita: $formula (puxa do Celeiro)';
+    return 'Receita: $formula (usa do Celeiro)';
   }
 
   @override
@@ -1731,7 +1731,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get inspectorCobbleStatus => 'Passeio dos aldeões (+40% velocidade)';
 
   @override
-  String get inspectorGrassStatus => 'Terreno livre para culturas ou obras';
+  String get inspectorGrassStatus =>
+      'Terreno livre para culturas ou construções';
 
   @override
   String get inspectorTapHomestead => 'Toca: Som e Definições';
@@ -1750,7 +1751,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String inspectorTapStockStall(int count) {
-    return 'Toca: Expor $count caixa(s) na Banca 🪙';
+    return 'Toca: Expor $count na Banca 🪙';
   }
 
   @override
@@ -1758,7 +1759,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String inspectorTapStoreBarn(int count) {
-    return 'Toca: Guardar $count caixa(s) no Celeiro';
+    return 'Toca: Guardar $count no Celeiro';
   }
 
   @override
@@ -1766,12 +1767,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String inspectorTapHarvest(String emoji) {
-    return 'Toca: Colher caixa de $emoji';
+    return 'Toca: Colher $emoji';
   }
 
   @override
   String inspectorTapPickupCrate(String emoji) {
-    return 'Toca: Apanhar caixa de $emoji';
+    return 'Toca: Apanhar $emoji';
   }
 
   @override
@@ -1784,7 +1785,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String inspectorTapCombo3(String emoji) {
-    return 'Toca 3×: Cavar → Semear $emoji → Regar';
+    return '3×: Cavar → Semear $emoji → Regar';
   }
 
   @override
@@ -1800,7 +1801,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String inspectorTapSowSmart(String emoji, String cost) {
-    return 'Toca: Semear $emoji ($cost) — toca outra vez p/ Regar';
+    return 'Toca: Semear $emoji ($cost) → Regar';
   }
 
   @override
@@ -1832,7 +1833,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get inspectorLaneWait => 'Alameda da aldeia (aldeões passeiam aqui)';
 
   @override
-  String get inspectorClearToBuild => 'Limpa o talhão primeiro para construir';
+  String get inspectorClearToBuild => 'Limpa primeiro para construir';
 
   @override
   String get inspectorDigHint => 'Muda para Auto (1) ou Sementes (3)';
@@ -1850,16 +1851,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get inspectorTapInteract => 'Toca para interagir';
 
   @override
-  String get spotlightStepDig => '👇 1/3: Toca p/ Cavar ⛏️';
+  String get spotlightStepDig => '👇 1/3: Toca e Cava ⛏️';
 
   @override
-  String get spotlightStepPlant => '👇 2/3: Toca p/ Semear 🌱';
+  String get spotlightStepPlant => '👇 2/3: Toca e Semeia 🌱';
 
   @override
-  String get spotlightStepWater => '👇 3/3: Toca p/ Regar 💧';
+  String get spotlightStepWater => '👇 3/3: Toca e Rega 💧';
 
   @override
-  String get tutorialMayorBadge => '🌻 Guia do Presidente Sunny';
+  String get tutorialMayorBadge => '🌻 Guia da Presidente Sunny';
 
   @override
   String get tutorialShowMeBtn => '👇 Mostrar';
@@ -1873,7 +1874,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get toastTutorialReplayed =>
-      '🎓 Tutorial reiniciado! Segue os passos do Presidente Sunny.';
+      '🎓 Tutorial reiniciado! Segue os passos da Presidente Sunny.';
 }
 
 /// The translations for Portuguese, as used in Portugal (`pt_PT`).

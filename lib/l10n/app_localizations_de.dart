@@ -514,7 +514,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get hudNextFull => '🌅 Nächster Tag';
 
   @override
-  String get entitlementCozyEdition => 'Cozy Edition';
+  String get entitlementCozyEdition => 'Cozy-Edition';
 
   @override
   String get entitlementSunPass => 'Cozy';
@@ -920,7 +920,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get shopTitle => 'Solville Dorfladen';
 
   @override
-  String get shopTabUpgrades => '⬆️ Verbesserungen';
+  String get shopTabUpgrades => '⬆️ Ausbau';
 
   @override
   String get shopTabSeeds => '🌱 Saatlizenzen';
@@ -1017,7 +1017,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sunPassActiveCheck => 'Aktiv ✓';
 
   @override
-  String get sunPassLifetimeTitle => 'Lifetime Cozy Edition';
+  String get sunPassLifetimeTitle => 'Cozy-Edition (Für immer)';
 
   @override
   String get sunPassLifetimeBadge => 'EINMALZAHLUNG • FÜR IMMER DEINS';
@@ -1054,8 +1054,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sunPassRestorePurchases => 'Käufe wiederherstellen';
 
   @override
-  String get sunPassStatusLifetimeHeadline =>
-      '👑 Lifetime Cozy Edition freigeschaltet';
+  String get sunPassStatusLifetimeHeadline => '👑 Cozy-Edition freigeschaltet';
 
   @override
   String get sunPassStatusLifetimeSubtext =>
@@ -1317,7 +1316,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get toastLifetimePassActivated =>
-      '👑 Danke! Solville Lifetime Cozy Edition gehört für immer dir!';
+      '👑 Danke! Die Solville Cozy-Edition gehört für immer dir!';
 
   @override
   String get toastPurchasesRestored =>
@@ -1375,7 +1374,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get toastGoldenHarvest => '✨ Golden! 2× Sols';
+  String get toastGoldenHarvest => '✨ Gold-Ernte! 2× Sols';
 
   @override
   String get toastVillageRushStarted => '🎪 Marktrubel! 1,65×';
@@ -1406,7 +1405,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sunPassPerkIsle => '35×35 & Stufe 2';
 
   @override
-  String get sunPassPerkCozy => 'Nichts geht Verloren';
+  String get sunPassPerkCozy => 'Nichts geht verloren';
 
   @override
   String get helpLoopStep1 => 'Graben';
@@ -1497,7 +1496,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Schalte Süße Erdbeeren im Laden frei und pflanze einen Busch.';
 
   @override
-  String get quest7Title => 'Lebendige Erde';
+  String get quest7Title => 'Lebendiger Boden';
 
   @override
   String get quest7Hint =>
@@ -1508,7 +1507,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get quest8Hint =>
-      'Platziere einen Dreh-Sprinkler (6), um 3×3 Felder zu gießen.';
+      'Platziere einen Drehsprenger (6), um 3×3 Felder zu gießen.';
 
   @override
   String get quest9Title => 'Beliebter Nachbar';
@@ -1694,7 +1693,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String inspectorGoldenRipeStatus(int count) {
-    return '✨ Golden 2×! Reif! • $count Ernte(n)';
+    return '✨ Gold 2×! Reif! • $count Ernte(n)';
   }
 
   @override
@@ -1738,7 +1737,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get inspectorTapOpenMarket => 'Tippen: Markt & Scheune öffnen 📈';
 
   @override
-  String get inspectorTapSunPass => 'Tippen: Cozy-Version freischalten ☀️';
+  String get inspectorTapSunPass => 'Tippen: Cozy-Version öffnen ☀️';
 
   @override
   String get inspectorTapRefill => 'Tippen: Gießkanne füllen 🪣';
@@ -1748,20 +1747,19 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String inspectorTapStockStall(int count) {
-    return 'Tippen: $count Kiste(n) auf Stand legen 🪙';
+    return 'Tippen: $count× auf Stand legen 🪙';
   }
 
   @override
-  String get inspectorTapDeliverStall =>
-      'Tippen: Kiste(n) zum Stand bringen 🪙';
+  String get inspectorTapDeliverStall => 'Tippen: Zum Stand bringen 🪙';
 
   @override
   String inspectorTapStoreBarn(int count) {
-    return 'Tippen: $count Kiste(n) in Scheune lagern';
+    return 'Tippen: $count× in Scheune lagern';
   }
 
   @override
-  String get inspectorTapPickupBarn => 'Tippen: Kisten aus Scheune holen 📦';
+  String get inspectorTapPickupBarn => 'Tippen: Aus Scheune holen 📦';
 
   @override
   String inspectorTapHarvest(String emoji) {
@@ -1783,7 +1781,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String inspectorTapCombo3(String emoji) {
-    return '3× Tippen: Graben → $emoji säen → Gießen';
+    return '3×: Graben → $emoji säen → Gießen';
   }
 
   @override
@@ -1799,7 +1797,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String inspectorTapSowSmart(String emoji, String cost) {
-    return 'Tippen: $emoji säen ($cost) — nochmal z. Gießen';
+    return 'Tippen: $emoji säen ($cost) → Gießen';
   }
 
   @override
@@ -1849,16 +1847,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get inspectorTapInteract => 'Tippen zum Interagieren';
 
   @override
-  String get spotlightStepDig => '👇 1/3: Tippen z. Graben ⛏️';
+  String get spotlightStepDig => '👇 1/3: Graben tippen ⛏️';
 
   @override
-  String get spotlightStepPlant => '👇 2/3: Tippen z. Säen 🌱';
+  String get spotlightStepPlant => '👇 2/3: Säen tippen 🌱';
 
   @override
-  String get spotlightStepWater => '👇 3/3: Tippen z. Gießen 💧';
+  String get spotlightStepWater => '👇 3/3: Gießen tippen 💧';
 
   @override
-  String get tutorialMayorBadge => '🌻 Bürgermeister Sunnys Tipp';
+  String get tutorialMayorBadge => '🌻 Bürgermeisterin Sunnys Tipp';
 
   @override
   String get tutorialShowMeBtn => '👇 Zeig\'s mir';
@@ -1868,9 +1866,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get toastTutorialComplete =>
-      '🎉 Tutorial abgeschlossen! Deine Farm & Dorf-Quests sind bereit!';
+      '🎉 Tutorial abgeschlossen! Dein Hof & Dorf-Quests sind bereit!';
 
   @override
   String get toastTutorialReplayed =>
-      '🎓 Tutorial neu gestartet! Folge Bürgermeister Sunnys Schritten.';
+      '🎓 Tutorial neu gestartet! Folge Bürgermeisterin Sunnys Schritten.';
 }

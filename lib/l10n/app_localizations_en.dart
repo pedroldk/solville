@@ -1902,19 +1902,80 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
       'Fulfil 3 special Daily Village Requests.';
 
   @override
+  String get hudPassShort => 'Cosy';
+
+  @override
+  String get hudPassShortActive => 'Cosy ✓';
+
+  @override
+  String get hudSunPassTooltip =>
+      'Solville Cosy Version (one-time Full Game unlock)';
+
+  @override
   String get hudHomesteadTooltip => 'Homestead & Cosy Soundscape';
 
   @override
   String get entitlementCozyEdition => 'Cosy Edition';
 
   @override
+  String get entitlementSunPass => 'Cosy';
+
+  @override
   String get dockCenterCameraTooltip => 'Centre on Sol (Space / C)';
+
+  @override
+  String dockSeedLockedLabel(String emoji, String name) {
+    return '$emoji $name (☀️ Cosy)';
+  }
+
+  @override
+  String dockExpandIsleLocked(int fromSize, int toSize) {
+    return '🏝️ Expand Isle $fromSize×$fromSize→$toSize×$toSize (☀️ Cosy)';
+  }
+
+  @override
+  String dockBuildLockedLabel(String emoji, String name) {
+    return '$emoji $name (☀️ Cosy)';
+  }
+
+  @override
+  String inspectorSunPassPaused(String summary) {
+    return '$summary • ☀️ Cosy Paused';
+  }
 
   @override
   String get homesteadTitle => 'Sunlit Homestead & Cosy Soundscape';
 
   @override
+  String get marketSurgeSupporterSubtitle =>
+      'Included free with your Cosy Version!';
+
+  @override
   String get shopTabSeeds => '🌱 Seed Licences';
+
+  @override
+  String get shopSunPassBadge => '☀️ Cosy';
+
+  @override
+  String shopItemSunPass(String name) {
+    return '$name • ☀️ Cosy';
+  }
+
+  @override
+  String shopSeedBaseCrateSunPass(String name, int value) {
+    return '$name • Base Crate $value☀️ • ☀️ Cosy';
+  }
+
+  @override
+  String shopBuildItemTitleSunPass(String name, int cost) {
+    return '$name ($cost☀️ each • ☀️ Cosy)';
+  }
+
+  @override
+  String get sunPassTitle => 'Solville Cosy Version';
+
+  @override
+  String get sunPassIncludedHeading => '✨ Everything Included in Cosy Version:';
 
   @override
   String get sunPassIncludedBody =>
@@ -1922,6 +1983,10 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
 
   @override
   String get sunPassLifetimeTitle => 'Lifetime Cosy Edition';
+
+  @override
+  String get sunPassSurgeSupporterDesc =>
+      'Included free every day with your Cosy Version!';
 
   @override
   String get sunPassStatusLifetimeHeadline =>
@@ -1941,8 +2006,21 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   }
 
   @override
+  String toastPromptSunPass(String item) {
+    return '☀️ $item is part of the Cosy Version! Unlock everything forever with a one-time purchase.';
+  }
+
+  @override
   String get toastLifetimePassActivated =>
       '👑 Thank you! Solville Lifetime Cosy Edition is yours forever!';
+
+  @override
+  String get toastPurchasesRestored =>
+      '✅ Restored your Solville Cosy Version purchase!';
+
+  @override
+  String get parentalGateSubtitle =>
+      'Please solve this quick maths problem to continue:';
 
   @override
   String get quest9Title => 'Beloved Neighbour';
@@ -1954,6 +2032,9 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   @override
   String get quest10Hint =>
       'Build a Cosy Henhouse or expand your island with a Meadow Deed.';
+
+  @override
+  String get inspectorTapSunPass => 'Tap: Unlock Cosy Version ☀️';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
