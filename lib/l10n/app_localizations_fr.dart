@@ -222,7 +222,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get buildArtisanPressDesc =>
-      'Mijote fruits/légumes portés ou de la Grange en Confitures à 96☀️ !';
+      'Mijote fruits et légumes portés ou de la Grange en Confitures à 96☀️ !';
 
   @override
   String get buildHenhouseName => 'Poulailler Douillet';
@@ -256,14 +256,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get buildLanternDesc =>
-      'Lueur du soir + +3% de bonus Charme au Marché.';
+      'Lueur du soir et +3% de bonus Charme au Marché.';
 
   @override
   String get buildFlowerArchName => 'Arche Fleurie';
 
   @override
   String get buildFlowerArchDesc =>
-      'Arche fleurie traversable + +6% Charme au Marché.';
+      'Arche fleurie traversable et +6% de Charme au Marché.';
 
   @override
   String get upgradeWater1Name => 'Arrosoir en Cuivre';
@@ -570,7 +570,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dockZoomOutTooltip => 'Dézoomer';
 
   @override
-  String get dockUnlockSeeds => '+ Débloquer Graines';
+  String get dockUnlockSeeds => '+ Nouvelles Graines';
 
   @override
   String dockSeedLockedLabel(String emoji, String name) {
@@ -619,7 +619,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String inspectorBarn(int count) {
-    return '🏚️ Grange Rouge • $count caisses stockées (Touchez pour stocker ou ouvrir le Marché)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count caisses stockées',
+      one: '1 caisse stockée',
+    );
+    return '🏚️ Grange Rouge • $_temp0 (Touchez pour stocker ou ouvrir le Marché)';
   }
 
   @override
@@ -649,7 +655,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get inspectorKettleIdle =>
-      '🍯 Chaudron Artisanal • Au repos (puise en Grange ou apportez une caisse)';
+      '🍯 Chaudron Artisanal • Au repos (puise à la Grange ou apportez une caisse)';
 
   @override
   String inspectorRotarySprinkler(String seconds) {
@@ -735,7 +741,13 @@ class AppLocalizationsFr extends AppLocalizations {
     int left,
     String compost,
   ) {
-    return '$emoji $name • $growthPct% • 💧 $moistPct%$droop • ${left}x récolte$compost';
+    String _temp0 = intl.Intl.pluralLogic(
+      left,
+      locale: localeName,
+      other: '$left récoltes',
+      one: '1 récolte',
+    );
+    return '$emoji $name • $growthPct% • 💧 $moistPct%$droop • $_temp0$compost';
   }
 
   @override
@@ -840,7 +852,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String marketTitle(int day) {
-    return 'Cours du Marché & Grange (Jour $day)';
+    return 'Cours du Marché & de la Grange (Jour $day)';
   }
 
   @override
@@ -914,7 +926,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String marketInBarnCount(int count) {
-    return '📦 $count en Grange';
+    return '📦 $count à la Grange';
   }
 
   @override
@@ -967,7 +979,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get shopEquipSeed => 'Équiper Graine';
+  String get shopEquipSeed => 'Équiper la Graine';
 
   @override
   String shopUnlockCost(int cost) {
@@ -1306,12 +1318,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String toastPromptSunPassLicense(String name) {
-    return 'Licence $name';
+    return 'Licence de $name';
   }
 
   @override
   String toastPromptSunPass(String item) {
-    return '☀️ $item fait partie de la Version Cozy ! Débloquez tout à vie avec un achat unique.';
+    return '☀️ $item : inclus dans la Version Cozy ! Débloquez tout à vie avec un achat unique.';
   }
 
   @override
@@ -1382,7 +1394,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get toastGoldenHarvest => '✨ Dorée ! 2× Sols';
+  String get toastGoldenHarvest => '✨ Récolte Dorée ! 2× Sols';
 
   @override
   String get toastVillageRushStarted => '🎪 Affluence ! 1,65×';
@@ -1554,10 +1566,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get spotlightHarvest => '👇 Récolter 🍅';
 
   @override
-  String get spotlightSell => '👇 Vendre Étal 🏪';
+  String get spotlightSell => '👇 Vendre à l\'Étal 🏪';
 
   @override
-  String get spotlightPlant => '👇 Taper 3× 🌱';
+  String get spotlightPlant => '👇 Toucher 3× : Semer 🌱';
 
   @override
   String get landmarkHomesteadPill => '🏡 Ferme';
@@ -1616,7 +1628,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String inspectorBarnStatus(int count) {
-    return '$count caisse(s) en stock';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count caisses en stock',
+      one: '1 caisse en stock',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1625,14 +1643,22 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get inspectorSprinkler3Status => 'Arrose auto 3×3 parcelles';
+  String get inspectorSprinkler3Status =>
+      'Arrose automatiquement 3×3 parcelles';
 
   @override
-  String get inspectorSprinkler5Status => 'Arrose auto 5×5 parcelles';
+  String get inspectorSprinkler5Status =>
+      'Arrose automatiquement 5×5 parcelles';
 
   @override
   String inspectorLemonReadyStatus(int count) {
-    return '$count caisse(s) prête(s) ! • 🌸 +2%';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count caisses prêtes !',
+      one: '1 caisse prête !',
+    );
+    return '$_temp0 • 🌸 +2%';
   }
 
   @override
@@ -1652,12 +1678,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String inspectorKettleIdleStatus(String formula) {
-    return 'Recette : $formula (puise en Grange)';
+    return 'Recette : $formula (puise à la Grange)';
   }
 
   @override
   String inspectorReadyCratesStatus(int count) {
-    return '$count caisse(s) prête(s) !';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count caisses prêtes !',
+      one: '1 caisse prête !',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1696,12 +1728,24 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String inspectorRipeStatus(int count) {
-    return 'Mûr ! • $count récolte(s) restante(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count récoltes restantes',
+      one: '1 récolte restante',
+    );
+    return 'Mûr ! • $_temp0';
   }
 
   @override
   String inspectorGoldenRipeStatus(int count) {
-    return '✨ Doré 2× ! Mûr ! • $count récolte(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count récoltes restantes',
+      one: '1 récolte restante',
+    );
+    return '✨ Doré 2× ! Mûr ! • $_temp0';
   }
 
   @override
@@ -1730,10 +1774,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inspectorWeedsStatus => 'Bêcher pour +1☀️ & trésors';
 
   @override
-  String get inspectorPathStatus => '+40% vitesse de marche';
+  String get inspectorPathStatus => '+40% de vitesse de marche';
 
   @override
-  String get inspectorCobbleStatus => 'Allée des villageois (+40% vitesse)';
+  String get inspectorCobbleStatus => 'Allée des villageois (+40% de vitesse)';
 
   @override
   String get inspectorGrassStatus =>
@@ -1746,13 +1790,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inspectorTapOpenMarket => 'Toucher : Marché & Grange 📈';
 
   @override
-  String get inspectorTapSunPass => 'Toucher : Débloquer Cozy ☀️';
+  String get inspectorTapSunPass => 'Toucher : Version Cozy ☀️';
 
   @override
-  String get inspectorTapRefill => 'Toucher : Remplir 🪣';
+  String get inspectorTapRefill => 'Toucher : Remplir l\'Arrosoir 🪣';
 
   @override
-  String get inspectorTapClaimLandmark => 'Toucher : Prendre Trésor ! 🗺️';
+  String get inspectorTapClaimLandmark => 'Toucher : Prendre le Trésor ! 🗺️';
 
   @override
   String inspectorTapStockStall(int count) {
@@ -1764,11 +1808,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String inspectorTapStoreBarn(int count) {
-    return 'Toucher : Ranger $count en Grange';
+    return 'Toucher : Ranger $count à la Grange';
   }
 
   @override
-  String get inspectorTapPickupBarn => 'Toucher : Prendre en Grange 📦';
+  String get inspectorTapPickupBarn => 'Toucher : Prendre à la Grange 📦';
 
   @override
   String inspectorTapHarvest(String emoji) {
@@ -1797,7 +1841,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inspectorTapClearWeeds => 'Toucher : Désherber (+1☀️ & trésor)';
 
   @override
-  String get inspectorTapDig => 'Toucher : Bêcher ⛏️';
+  String get inspectorTapDig => 'Toucher : Bêcher la Parcelle ⛏️';
 
   @override
   String inspectorTapSow(String emoji, String cost) {
@@ -1813,11 +1857,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inspectorFreeGiftCost => 'Cadeau 🎁';
 
   @override
-  String get inspectorTapWater => 'Toucher : Arroser 💧';
+  String get inspectorTapWater => 'Toucher : Arroser la Parcelle 💧';
 
   @override
   String inspectorTapCompost(int cost) {
-    return 'Toucher : Compost Riche ($cost☀️, +35%)';
+    return 'Toucher : Composter ($cost☀️, +35%)';
   }
 
   @override
@@ -1829,7 +1873,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inspectorTapUntill => 'Toucher : Remettre en herbe 🌿';
 
   @override
-  String get inspectorTapSwitchRecipe => 'Toucher : Recette 🔄';
+  String get inspectorTapSwitchRecipe => 'Toucher : Changer de Recette 🔄';
 
   @override
   String get inspectorGrowingWait => 'En croissance — revenez bientôt 🌱';

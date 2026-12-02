@@ -572,7 +572,7 @@ abstract class AppLocalizations {
   /// No description provided for @buildLanternDesc.
   ///
   /// In en, this message translates to:
-  /// **'Warm dusk glow + +3% Market Charm price bonus.'**
+  /// **'Warm dusk glow and +3% Market Charm price bonus.'**
   String get buildLanternDesc;
 
   /// No description provided for @buildFlowerArchName.
@@ -584,7 +584,7 @@ abstract class AppLocalizations {
   /// No description provided for @buildFlowerArchDesc.
   ///
   /// In en, this message translates to:
-  /// **'Walkable floral arch + +6% Market Charm price bonus.'**
+  /// **'Walkable floral arch and +6% Market Charm price bonus.'**
   String get buildFlowerArchDesc;
 
   /// No description provided for @upgradeWater1Name.
@@ -1172,7 +1172,7 @@ abstract class AppLocalizations {
   /// No description provided for @inspectorBarn.
   ///
   /// In en, this message translates to:
-  /// **'🏚️ Red Barn • {count} crates stored (Tap to store or open Market)'**
+  /// **'🏚️ Red Barn • {count, plural, =1{1 crate stored} other{{count} crates stored}} (Tap to store or open Market)'**
   String inspectorBarn(int count);
 
   /// No description provided for @inspectorMarketStall.
@@ -2574,7 +2574,7 @@ abstract class AppLocalizations {
   /// No description provided for @spotlightPlant.
   ///
   /// In en, this message translates to:
-  /// **'👇 Tap 3× Plant 🌱'**
+  /// **'👇 Tap 3× to Plant 🌱'**
   String get spotlightPlant;
 
   /// No description provided for @landmarkHomesteadPill.
@@ -2682,7 +2682,7 @@ abstract class AppLocalizations {
   /// No description provided for @inspectorBarnStatus.
   ///
   /// In en, this message translates to:
-  /// **'{count} crate(s) stored safely'**
+  /// **'{count, plural, =1{1 crate stored safely} other{{count} crates stored safely}}'**
   String inspectorBarnStatus(int count);
 
   /// No description provided for @inspectorStallStatus.
@@ -2706,7 +2706,7 @@ abstract class AppLocalizations {
   /// No description provided for @inspectorLemonReadyStatus.
   ///
   /// In en, this message translates to:
-  /// **'{count} crate(s) ready! • 🌸 +2%'**
+  /// **'{count, plural, =1{1 crate ready!} other{{count} crates ready!}} • 🌸 +2%'**
   String inspectorLemonReadyStatus(int count);
 
   /// No description provided for @inspectorLemonGrowStatus.
@@ -2736,7 +2736,7 @@ abstract class AppLocalizations {
   /// No description provided for @inspectorReadyCratesStatus.
   ///
   /// In en, this message translates to:
-  /// **'{count} crate(s) ready!'**
+  /// **'{count, plural, =1{1 crate ready!} other{{count} crates ready!}}'**
   String inspectorReadyCratesStatus(int count);
 
   /// No description provided for @inspectorAnimalHungryStatus.
@@ -2796,13 +2796,13 @@ abstract class AppLocalizations {
   /// No description provided for @inspectorRipeStatus.
   ///
   /// In en, this message translates to:
-  /// **'Ripe! • {count} harvest(s) left'**
+  /// **'Ripe! • {count, plural, =1{1 harvest left} other{{count} harvests left}}'**
   String inspectorRipeStatus(int count);
 
   /// No description provided for @inspectorGoldenRipeStatus.
   ///
   /// In en, this message translates to:
-  /// **'✨ Golden 2×! Ripe! • {count} harvest(s) left'**
+  /// **'✨ Golden 2×! Ripe! • {count, plural, =1{1 harvest left} other{{count} harvests left}}'**
   String inspectorGoldenRipeStatus(int count);
 
   /// No description provided for @inspectorCropGrowStatus.
@@ -2892,7 +2892,7 @@ abstract class AppLocalizations {
   /// No description provided for @inspectorTapStockStall.
   ///
   /// In en, this message translates to:
-  /// **'Tap: Stock {count} crate(s) on Stall 🪙'**
+  /// **'Tap: Stock {count, plural, =1{1 crate} other{{count} crates}} on Stall 🪙'**
   String inspectorTapStockStall(int count);
 
   /// No description provided for @inspectorTapDeliverStall.
@@ -2904,7 +2904,7 @@ abstract class AppLocalizations {
   /// No description provided for @inspectorTapStoreBarn.
   ///
   /// In en, this message translates to:
-  /// **'Tap: Store {count} crate(s) in Barn'**
+  /// **'Tap: Store {count, plural, =1{1 crate} other{{count} crates}} in Barn'**
   String inspectorTapStoreBarn(int count);
 
   /// No description provided for @inspectorTapPickupBarn.

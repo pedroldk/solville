@@ -169,7 +169,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get cropDescLavender =>
-      'Flores resistentes à seca! Acelera os Apiários próximos em +35%.';
+      'Flores resistentes à seca! Aceleram os Apiários próximos em +35%.';
 
   @override
   String get cropDescPumpkin =>
@@ -222,7 +222,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get buildArtisanPressDesc =>
-      'Apura fruta ou legumes da mão ou do Celeiro em Compota de 96☀️!';
+      'Apura fruta ou legumes que tragas ou do Celeiro em Compota de 96☀️!';
 
   @override
   String get buildHenhouseName => 'Galinheiro Acolhedor';
@@ -256,14 +256,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get buildLanternDesc =>
-      'Brilho cálido ao entardecer + +3% de bónus de Charme no Mercado.';
+      'Brilho cálido ao entardecer e +3% de bónus de Charme no Mercado.';
 
   @override
   String get buildFlowerArchName => 'Arco Florido';
 
   @override
   String get buildFlowerArchDesc =>
-      'Arco florido atravessável + +6% de bónus de Charme no Mercado.';
+      'Arco florido atravessável e +6% de bónus de Charme no Mercado.';
 
   @override
   String get upgradeWater1Name => 'Regador de Cobre';
@@ -450,7 +450,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get hudCratesTooltip =>
-      'Caixas transportadas (entrega na Banca ou Celeiro)';
+      'Caixas transportadas (entrega na Banca ou no Celeiro)';
 
   @override
   String hudMarketCompact(String boomEmojis) {
@@ -534,7 +534,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String dockQueuedCount(int count) {
-    return '⚡ $count em Fila';
+    return '⚡ $count na Fila';
   }
 
   @override
@@ -547,7 +547,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get dockHarvestRipeTooltip =>
-      'Colocar todas as colheitas maduras em fila (Tecla: H)';
+      'Colocar todas as colheitas maduras na fila (Tecla: H)';
 
   @override
   String dockWaterDry(int count) {
@@ -555,7 +555,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get dockWaterDryTooltip => 'Regar canteiros com pouca humidade';
+  String get dockWaterDryTooltip => 'Regar os canteiros com pouca humidade';
 
   @override
   String get dockCenterCameraTooltip => 'Centrar na Sol (Espaço / C)';
@@ -616,7 +616,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String inspectorBarn(int count) {
-    return '🏚️ Celeiro Vermelho • $count caixas guardadas (Toca para guardar ou abrir Mercado)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count caixas guardadas',
+      one: '1 caixa guardada',
+    );
+    return '🏚️ Celeiro Vermelho • $_temp0 (Toca para guardar ou abrir o Mercado)';
   }
 
   @override
@@ -732,7 +738,13 @@ class AppLocalizationsPt extends AppLocalizations {
     int left,
     String compost,
   ) {
-    return '$emoji $name • $growthPct% crescido • 💧 $moistPct%$droop • ${left}x colheitas$compost';
+    String _temp0 = intl.Intl.pluralLogic(
+      left,
+      locale: localeName,
+      other: '$left colheitas',
+      one: '1 colheita',
+    );
+    return '$emoji $name • $growthPct% crescido • 💧 $moistPct%$droop • $_temp0$compost';
   }
 
   @override
@@ -928,7 +940,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get shopTabSeeds => '🌱 Licenças';
 
   @override
-  String get shopTabBuild => '🏡 Obras e Animais';
+  String get shopTabBuild => '🏡 Construir e Animais';
 
   @override
   String get shopFullyUpgraded => 'Melhorado ao máximo!';
@@ -1273,7 +1285,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String toastSoldCrate(String emoji, int price) {
-    return 'Vendido $emoji +$price☀️';
+    return 'Vendido: $emoji +$price☀️';
   }
 
   @override
@@ -1292,7 +1304,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String toastQueuedUntill(int x, int y) {
-    return '🌿 Em fila para restaurar o talhão ($x, $y) para relva!';
+    return '🌿 Na fila para restaurar o talhão ($x, $y) para relva!';
   }
 
   @override
@@ -1377,7 +1389,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get toastGoldenHarvest => '✨ Dourada! 2× Sols';
+  String get toastGoldenHarvest => '✨ Colheita Dourada! 2× Sols';
 
   @override
   String get toastVillageRushStarted => '🎪 Dia de Feira! 1,65×';
@@ -1503,7 +1515,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get quest7Hint =>
-      'Aduba 2 canteiros com Composto Rico (5) para +35% velocidade e culturas 2×.';
+      'Aduba 2 canteiros com Composto Rico (5) para +35% de velocidade e culturas 2×.';
 
   @override
   String get quest8Title => 'Rega Automática';
@@ -1517,7 +1529,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get quest9Hint =>
-      'Completa um Pedido da Aldeia ou Expresso na Banca do Mercado.';
+      'Cumpre uma Encomenda da Aldeia ou Pedido Expresso na Banca do Mercado.';
 
   @override
   String get quest10Title => 'Quinta em Crescimento';
@@ -1543,16 +1555,16 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get marketStallFlowHint =>
-      '🚶 Os aldeões que passeiam na alameda compram das 8 vagas da Banca a cada poucos segundos. As caixas extra ficam seguras no Celeiro!';
+      '🚶 Os aldeões que passeiam na alameda compram dos 8 lugares da Banca de poucos em poucos segundos. As caixas extra ficam seguras no Celeiro!';
 
   @override
   String get spotlightHarvest => '👇 Colher 🍅';
 
   @override
-  String get spotlightSell => '👇 Vender Banca 🏪';
+  String get spotlightSell => '👇 Vender na Banca 🏪';
 
   @override
-  String get spotlightPlant => '👇 Toca 3× 🌱';
+  String get spotlightPlant => '👇 Toca 3× para Semear 🌱';
 
   @override
   String get landmarkHomesteadPill => '🏡 Quinta';
@@ -1611,7 +1623,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String inspectorBarnStatus(int count) {
-    return '$count caixa(s) guardada(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count caixas guardadas',
+      one: '1 caixa guardada',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1620,14 +1638,20 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get inspectorSprinkler3Status => 'Rega auto em zona 3×3';
+  String get inspectorSprinkler3Status => 'Rega automática em zona 3×3';
 
   @override
-  String get inspectorSprinkler5Status => 'Rega auto em zona 5×5';
+  String get inspectorSprinkler5Status => 'Rega automática em zona 5×5';
 
   @override
   String inspectorLemonReadyStatus(int count) {
-    return '$count caixa(s) pronta(s)! • 🌸 +2%';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count caixas prontas!',
+      one: '1 caixa pronta!',
+    );
+    return '$_temp0 • 🌸 +2%';
   }
 
   @override
@@ -1637,7 +1661,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String inspectorKettleReadyStatus(int count, String emoji) {
-    return '$count $emoji pronto(s)!';
+    return '$count× $emoji pronto!';
   }
 
   @override
@@ -1652,7 +1676,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String inspectorReadyCratesStatus(int count) {
-    return '$count caixa(s) pronta(s)!';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count caixas prontas!',
+      one: '1 caixa pronta!',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1681,22 +1711,35 @@ class AppLocalizationsPt extends AppLocalizations {
       'Recompensa por reclamar (+35☀️ + semente)';
 
   @override
-  String get inspectorShrineStatus => 'Aduba solo 3×3 e oferece +25☀️';
+  String get inspectorShrineStatus => 'Aduba uma zona 3×3 e oferece +25☀️';
 
   @override
-  String get inspectorOasisClaimedStatus => 'Enche regador e hidrata zona 3×3';
+  String get inspectorOasisClaimedStatus =>
+      'Enche o regador e hidrata uma zona 3×3';
 
   @override
   String get inspectorOasisUnclaimedStatus => 'Reclama +20☀️ e água infinita';
 
   @override
   String inspectorRipeStatus(int count) {
-    return 'Maduro! • $count colheita(s) restante(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colheitas restantes',
+      one: '1 colheita restante',
+    );
+    return 'Maduro! • $_temp0';
   }
 
   @override
   String inspectorGoldenRipeStatus(int count) {
-    return '✨ Dourado 2×! Maduro! • $count colheita(s)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colheitas',
+      one: '1 colheita',
+    );
+    return '✨ Dourado 2×! Maduro! • $_temp0';
   }
 
   @override
@@ -1709,7 +1752,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get inspectorCrateGroundStatus =>
-      'Pronta a apanhar para a Banca ou Celeiro';
+      'Pronta a apanhar para a Banca ou o Celeiro';
 
   @override
   String inspectorSoilCompostStatus(int moisture) {
@@ -1718,17 +1761,18 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String inspectorSoilReadyStatus(int moisture) {
-    return '💧$moisture% • Pronto para sementes';
+    return '💧$moisture% • Pronto a semear';
   }
 
   @override
-  String get inspectorWeedsStatus => 'Cava para +1☀️ e tesouros';
+  String get inspectorWeedsStatus => 'Cava para ganhar +1☀️ e tesouros';
 
   @override
-  String get inspectorPathStatus => '+40% velocidade a andar';
+  String get inspectorPathStatus => '+40% de velocidade a andar';
 
   @override
-  String get inspectorCobbleStatus => 'Passeio dos aldeões (+40% velocidade)';
+  String get inspectorCobbleStatus =>
+      'Passeio dos aldeões (+40% de velocidade)';
 
   @override
   String get inspectorGrassStatus =>
@@ -1738,16 +1782,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get inspectorTapHomestead => 'Toca: Som e Definições';
 
   @override
-  String get inspectorTapOpenMarket => 'Toca: Abrir Mercado e Celeiro 📈';
+  String get inspectorTapOpenMarket => 'Toca: Mercado e Celeiro 📈';
 
   @override
-  String get inspectorTapSunPass => 'Toca: Desbloquear Versão Cozy ☀️';
+  String get inspectorTapSunPass => 'Toca: Versão Cozy ☀️';
 
   @override
-  String get inspectorTapRefill => 'Toca: Encher Regador 🪣';
+  String get inspectorTapRefill => 'Toca: Encher o Regador 🪣';
 
   @override
-  String get inspectorTapClaimLandmark => 'Toca: Reclamar Descoberta! 🗺️';
+  String get inspectorTapClaimLandmark => 'Toca: Reclamar a Descoberta! 🗺️';
 
   @override
   String inspectorTapStockStall(int count) {
@@ -1781,7 +1825,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get inspectorTapLoadKettle => 'Toca: Carregar Caldeirão 🫙';
+  String get inspectorTapLoadKettle => 'Toca: Carregar o Caldeirão 🫙';
 
   @override
   String inspectorTapCombo3(String emoji) {
@@ -1792,7 +1836,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get inspectorTapClearWeeds => 'Toca: Limpar Ervas (+1☀️ e tesouro)';
 
   @override
-  String get inspectorTapDig => 'Toca: Cavar Canteiro ⛏️';
+  String get inspectorTapDig => 'Toca: Cavar o Canteiro ⛏️';
 
   @override
   String inspectorTapSow(String emoji, String cost) {
@@ -1808,11 +1852,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get inspectorFreeGiftCost => 'Oferta 🎁';
 
   @override
-  String get inspectorTapWater => 'Toca: Regar Talhão 💧';
+  String get inspectorTapWater => 'Toca: Regar o Talhão 💧';
 
   @override
   String inspectorTapCompost(int cost) {
-    return 'Toca: Composto Rico ($cost☀️, +35% vel.)';
+    return 'Toca: Adubar ($cost☀️, +35% vel.)';
   }
 
   @override
@@ -1821,19 +1865,20 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get inspectorTapUntill => 'Toca: Limpar / Restaurar Relva 🌿';
+  String get inspectorTapUntill => 'Toca: Limpar para Relva 🌿';
 
   @override
-  String get inspectorTapSwitchRecipe => 'Toca: Mudar Receita 🔄';
+  String get inspectorTapSwitchRecipe => 'Toca: Mudar de Receita 🔄';
 
   @override
-  String get inspectorGrowingWait => 'A crescer — volta já 🌱';
+  String get inspectorGrowingWait => 'A crescer — volta em breve 🌱';
 
   @override
-  String get inspectorLaneWait => 'Alameda da aldeia (aldeões passeiam aqui)';
+  String get inspectorLaneWait =>
+      'Alameda da aldeia (os aldeões passeiam aqui)';
 
   @override
-  String get inspectorClearToBuild => 'Limpa primeiro para construir';
+  String get inspectorClearToBuild => 'Limpa o talhão para construir';
 
   @override
   String get inspectorDigHint => 'Muda para Auto (1) ou Sementes (3)';
@@ -1842,7 +1887,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get inspectorWaterHint => 'Só canteiros lavrados precisam de rega';
 
   @override
-  String get inspectorCompostHint => 'Escolhe solo lavrado sem composto';
+  String get inspectorCompostHint => 'Escolhe um canteiro sem composto';
 
   @override
   String get inspectorAlreadyGrass => 'Já é relva verdejante';
@@ -1851,13 +1896,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get inspectorTapInteract => 'Toca para interagir';
 
   @override
-  String get spotlightStepDig => '👇 1/3: Toca e Cava ⛏️';
+  String get spotlightStepDig => '👇 1/3: Toca para Cavar ⛏️';
 
   @override
-  String get spotlightStepPlant => '👇 2/3: Toca e Semeia 🌱';
+  String get spotlightStepPlant => '👇 2/3: Toca para Semear 🌱';
 
   @override
-  String get spotlightStepWater => '👇 3/3: Toca e Rega 💧';
+  String get spotlightStepWater => '👇 3/3: Toca para Regar 💧';
 
   @override
   String get tutorialMayorBadge => '🌻 Guia da Presidente Sunny';

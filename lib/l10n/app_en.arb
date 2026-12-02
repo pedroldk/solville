@@ -87,9 +87,9 @@
   "buildStonePathName": "Sunstone Path",
   "buildStonePathDesc": "Warm garden paving: +40% farmer walking speed!",
   "buildLanternName": "Solar Lantern",
-  "buildLanternDesc": "Warm dusk glow + +3% Market Charm price bonus.",
+  "buildLanternDesc": "Warm dusk glow and +3% Market Charm price bonus.",
   "buildFlowerArchName": "Blossom Arch",
-  "buildFlowerArchDesc": "Walkable floral arch + +6% Market Charm price bonus.",
+  "buildFlowerArchDesc": "Walkable floral arch and +6% Market Charm price bonus.",
 
   "upgradeWater1Name": "Copper Watering Can",
   "upgradeWater1Desc": "Doubles water capacity from 5 to 10 charges per refill.",
@@ -302,7 +302,7 @@
       "maxCharges": { "type": "int" }
     }
   },
-  "inspectorBarn": "🏚️ Red Barn • {count} crates stored (Tap to store or open Market)",
+  "inspectorBarn": "🏚️ Red Barn • {count, plural, =1{1 crate stored} other{{count} crates stored}} (Tap to store or open Market)",
   "@inspectorBarn": {
     "placeholders": {
       "count": { "type": "int" }
@@ -970,7 +970,7 @@
 
   "spotlightHarvest": "👇 Harvest 🍅",
   "spotlightSell": "👇 Sell at Stall 🏪",
-  "spotlightPlant": "👇 Tap 3× Plant 🌱",
+  "spotlightPlant": "👇 Tap 3× to Plant 🌱",
   "landmarkHomesteadPill": "🏡 Homestead",
   "landmarkRefillPill": "🪣 Refill",
   "landmarkBarnPill": "🏠 Barn",
@@ -1001,7 +1001,7 @@
       "max": { "type": "int" }
     }
   },
-  "inspectorBarnStatus": "{count} crate(s) stored safely",
+  "inspectorBarnStatus": "{count, plural, =1{1 crate stored safely} other{{count} crates stored safely}}",
   "@inspectorBarnStatus": {
     "placeholders": {
       "count": { "type": "int" }
@@ -1016,7 +1016,7 @@
   },
   "inspectorSprinkler3Status": "Auto-waters 3×3 garden beds",
   "inspectorSprinkler5Status": "Auto-waters 5×5 garden beds",
-  "inspectorLemonReadyStatus": "{count} crate(s) ready! • 🌸 +2%",
+  "inspectorLemonReadyStatus": "{count, plural, =1{1 crate ready!} other{{count} crates ready!}} • 🌸 +2%",
   "@inspectorLemonReadyStatus": {
     "placeholders": {
       "count": { "type": "int" }
@@ -1050,7 +1050,7 @@
       "formula": { "type": "String" }
     }
   },
-  "inspectorReadyCratesStatus": "{count} crate(s) ready!",
+  "inspectorReadyCratesStatus": "{count, plural, =1{1 crate ready!} other{{count} crates ready!}}",
   "@inspectorReadyCratesStatus": {
     "placeholders": {
       "count": { "type": "int" }
@@ -1082,13 +1082,13 @@
   "inspectorShrineStatus": "Enriches 3×3 soil & awards +25☀️",
   "inspectorOasisClaimedStatus": "Refills Water Can & hydrates 3×3",
   "inspectorOasisUnclaimedStatus": "Claim +20☀️ & infinite water source",
-  "inspectorRipeStatus": "Ripe! • {count} harvest(s) left",
+  "inspectorRipeStatus": "Ripe! • {count, plural, =1{1 harvest left} other{{count} harvests left}}",
   "@inspectorRipeStatus": {
     "placeholders": {
       "count": { "type": "int" }
     }
   },
-  "inspectorGoldenRipeStatus": "✨ Golden 2×! Ripe! • {count} harvest(s) left",
+  "inspectorGoldenRipeStatus": "✨ Golden 2×! Ripe! • {count, plural, =1{1 harvest left} other{{count} harvests left}}",
   "@inspectorGoldenRipeStatus": {
     "placeholders": {
       "count": { "type": "int" }
@@ -1127,14 +1127,14 @@
   "inspectorTapSunPass": "Tap: Unlock Cozy Version ☀️",
   "inspectorTapRefill": "Tap: Refill Water Can 🪣",
   "inspectorTapClaimLandmark": "Tap: Claim Discovery! 🗺️",
-  "inspectorTapStockStall": "Tap: Stock {count} crate(s) on Stall 🪙",
+  "inspectorTapStockStall": "Tap: Stock {count, plural, =1{1 crate} other{{count} crates}} on Stall 🪙",
   "@inspectorTapStockStall": {
     "placeholders": {
       "count": { "type": "int" }
     }
   },
   "inspectorTapDeliverStall": "Tap: Deliver queued crate(s) to Stall 🪙",
-  "inspectorTapStoreBarn": "Tap: Store {count} crate(s) in Barn",
+  "inspectorTapStoreBarn": "Tap: Store {count, plural, =1{1 crate} other{{count} crates}} in Barn",
   "@inspectorTapStoreBarn": {
     "placeholders": {
       "count": { "type": "int" }

@@ -521,6 +521,63 @@ void main() {
       },
     );
 
+    test(
+      'preserves natural prepositions, articles, and phrasing across all locales (regression guard)',
+      () {
+        final pt = lookupAppLocalizations(const Locale('pt', 'PT'));
+        expect(pt.spotlightSell, equals('👇 Vender na Banca 🏪'));
+        expect(pt.spotlightSell, isNot(contains('Vender Banca')));
+        expect(pt.spotlightPlant, equals('👇 Toca 3× para Semear 🌱'));
+        expect(pt.spotlightStepDig, equals('👇 1/3: Toca para Cavar ⛏️'));
+        expect(pt.spotlightStepPlant, equals('👇 2/3: Toca para Semear 🌱'));
+        expect(pt.spotlightStepWater, equals('👇 3/3: Toca para Regar 💧'));
+        expect(pt.shopTabBuild, equals('🏡 Construir e Animais'));
+        expect(pt.dockQueuedCount(2), equals('⚡ 2 na Fila'));
+        expect(pt.inspectorTapRefill, contains('Encher o Regador'));
+        expect(pt.inspectorTapDig, contains('Cavar o Canteiro'));
+        expect(pt.inspectorTapWater, contains('Regar o Talhão'));
+        expect(pt.inspectorTapSwitchRecipe, contains('Mudar de Receita'));
+        expect(pt.inspectorBarnStatus(1), equals('1 caixa guardada'));
+        expect(pt.inspectorBarnStatus(3), equals('3 caixas guardadas'));
+
+        final es = lookupAppLocalizations(const Locale('es'));
+        expect(es.spotlightSell, equals('👇 Vender en el Puesto 🏪'));
+        expect(es.spotlightPlant, equals('👇 Toca 3× para Sembrar 🌱'));
+        expect(es.spotlightStepDig, equals('👇 1/3: Toca para Cavar ⛏️'));
+        expect(es.spotlightStepPlant, equals('👇 2/3: Toca para Sembrar 🌱'));
+        expect(es.spotlightStepWater, equals('👇 3/3: Toca para Regar 💧'));
+        expect(es.shopTabBuild, equals('🏡 Construir y Animales'));
+        expect(es.inspectorTapStockStall(2), contains('en el Puesto'));
+        expect(es.inspectorTapStoreBarn(2), contains('en el Granero'));
+
+        final fr = lookupAppLocalizations(const Locale('fr'));
+        expect(fr.spotlightSell, equals("👇 Vendre à l'Étal 🏪"));
+        expect(fr.spotlightPlant, equals('👇 Toucher 3× : Semer 🌱'));
+        expect(fr.marketInBarnCount(3), contains('à la Grange'));
+        expect(fr.inspectorTapRefill, contains("l'Arrosoir"));
+        expect(fr.inspectorTapSwitchRecipe, contains('Changer de Recette'));
+
+        final de = lookupAppLocalizations(const Locale('de'));
+        expect(de.spotlightSell, equals('👇 Am Stand verkaufen 🏪'));
+        expect(de.spotlightStepDig, equals('👇 1/3: Zum Graben tippen ⛏️'));
+        expect(de.spotlightStepPlant, equals('👇 2/3: Zum Säen tippen 🌱'));
+        expect(de.spotlightStepWater, equals('👇 3/3: Zum Gießen tippen 💧'));
+        expect(de.marketInBarnCount(3), contains('in der Scheune'));
+        expect(
+          de.inspectorCrateOnGround('🍅', 'Tomate'),
+          contains('Tomate-Kiste'),
+        );
+
+        final enUs = lookupAppLocalizations(const Locale('en', 'US'));
+        final enGb = lookupAppLocalizations(const Locale('en', 'GB'));
+        for (final en in <AppLocalizations>[enUs, enGb]) {
+          expect(en.spotlightPlant, equals('👇 Tap 3× to Plant 🌱'));
+          expect(en.inspectorBarnStatus(1), equals('1 crate stored safely'));
+          expect(en.inspectorBarnStatus(2), equals('2 crates stored safely'));
+        }
+      },
+    );
+
     testWidgets(
       'renders HUD and Shop modal cleanly at 360x640 across all non-US locales',
       (WidgetTester tester) async {

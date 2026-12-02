@@ -255,14 +255,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get buildLanternDesc =>
-      'Warm dusk glow + +3% Market Charm price bonus.';
+      'Warm dusk glow and +3% Market Charm price bonus.';
 
   @override
   String get buildFlowerArchName => 'Blossom Arch';
 
   @override
   String get buildFlowerArchDesc =>
-      'Walkable floral arch + +6% Market Charm price bonus.';
+      'Walkable floral arch and +6% Market Charm price bonus.';
 
   @override
   String get upgradeWater1Name => 'Copper Watering Can';
@@ -615,7 +615,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inspectorBarn(int count) {
-    return '🏚️ Red Barn • $count crates stored (Tap to store or open Market)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count crates stored',
+      one: '1 crate stored',
+    );
+    return '🏚️ Red Barn • $_temp0 (Tap to store or open Market)';
   }
 
   @override
@@ -1550,7 +1556,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get spotlightSell => '👇 Sell at Stall 🏪';
 
   @override
-  String get spotlightPlant => '👇 Tap 3× Plant 🌱';
+  String get spotlightPlant => '👇 Tap 3× to Plant 🌱';
 
   @override
   String get landmarkHomesteadPill => '🏡 Homestead';
@@ -1609,7 +1615,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inspectorBarnStatus(int count) {
-    return '$count crate(s) stored safely';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count crates stored safely',
+      one: '1 crate stored safely',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1625,7 +1637,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inspectorLemonReadyStatus(int count) {
-    return '$count crate(s) ready! • 🌸 +2%';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count crates ready!',
+      one: '1 crate ready!',
+    );
+    return '$_temp0 • 🌸 +2%';
   }
 
   @override
@@ -1650,7 +1668,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inspectorReadyCratesStatus(int count) {
-    return '$count crate(s) ready!';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count crates ready!',
+      one: '1 crate ready!',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1689,12 +1713,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inspectorRipeStatus(int count) {
-    return 'Ripe! • $count harvest(s) left';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count harvests left',
+      one: '1 harvest left',
+    );
+    return 'Ripe! • $_temp0';
   }
 
   @override
   String inspectorGoldenRipeStatus(int count) {
-    return '✨ Golden 2×! Ripe! • $count harvest(s) left';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count harvests left',
+      one: '1 harvest left',
+    );
+    return '✨ Golden 2×! Ripe! • $_temp0';
   }
 
   @override
@@ -1747,7 +1783,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inspectorTapStockStall(int count) {
-    return 'Tap: Stock $count crate(s) on Stall 🪙';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count crates',
+      one: '1 crate',
+    );
+    return 'Tap: Stock $_temp0 on Stall 🪙';
   }
 
   @override
@@ -1756,7 +1798,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inspectorTapStoreBarn(int count) {
-    return 'Tap: Store $count crate(s) in Barn';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count crates',
+      one: '1 crate',
+    );
+    return 'Tap: Store $_temp0 in Barn';
   }
 
   @override
