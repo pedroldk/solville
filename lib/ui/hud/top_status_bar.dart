@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../domain/models/catalog.dart';
+import '../../domain/models/game_state.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/solville_l10n_extensions.dart';
 import '../theme/solville_theme.dart';
@@ -88,17 +91,73 @@ class TopStatusBar extends StatelessWidget {
           ),
         );
 
+        final water = state.farmer.waterCharges;
+        final isEmptyWater = water == 0;
+        final isLowWater = water <= 1;
+
+        final weatherEmoji = switch (state.weather) {
+          WeatherType.sunny => '☀️',
+          WeatherType.goldenBreeze => '🌤️',
+          WeatherType.gentleRain => '🌧️',
+        };
+        final dayWeatherBg = switch (state.weather) {
+          WeatherType.sunny => const Color(0xFFFFF8E1),
+          WeatherType.goldenBreeze => const Color(0xFFFFF3E0),
+          WeatherType.gentleRain => const Color(0xFFE1F5FE),
+        };
+        final sunArcColor = state.weather == WeatherType.gentleRain
+            ? SolvilleTheme.skyWater
+            : Color.lerp(
+                const Color(0xFFFFCA28),
+                const Color(0xFFE65100),
+                state.dayProgress.clamp(0.0, 1.0),
+              )!;
+
+        final dayWeatherPill = SolvillePillButton(
+          emoji: '',
+          label: '',
+          customContent: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                'D${state.day}',
+                style: TextStyle(
+                  color: SolvilleTheme.timberDark,
+                  fontWeight: FontWeight.w800,
+                  fontSize: pillFontSize,
+                ),
+              ),
+              const SizedBox(width: 2.5),
+              Text(
+                weatherEmoji,
+                style: TextStyle(fontSize: pillEmojiSize),
+              ),
+            ],
+          ),
+          tooltip: l10n.hudDayWeatherFull(
+            state.day,
+            l10n.weatherLabel(state.weather),
+          ),
+          semanticsLabel: l10n.hudDayWeatherFull(
+            state.day,
+            l10n.weatherLabel(state.weather),
+          ),
+          isMeter: true,
+          backgroundColor: dayWeatherBg,
+          progressValue: state.dayProgress.clamp(0.05, 1.0),
+          progressColor: sunArcColor,
+          padding: pillPadding,
+          borderRadius: pillRadius,
+          fontSize: pillFontSize,
+          emojiSize: pillEmojiSize,
+          onTap: onOpenAudio,
+        );
+
         final menuItems = <Widget>[
-          SolvillePillButton(
-            emoji: '☀️',
-            leadingIcon: SolvilleIcon(
-              kind: SolvilleIconKind.sunCoin,
-              size: iconSize,
-            ),
-            label: '${state.coins}',
+          _RollingCoinPill(
+            coins: state.coins,
+            iconSize: iconSize,
             tooltip: l10n.hudSolsTooltip,
-            isMeter: true,
-            backgroundColor: const Color(0xFFFFF8E1),
             padding: pillPadding,
             borderRadius: pillRadius,
             fontSize: pillFontSize,
@@ -111,19 +170,25 @@ class TopStatusBar extends StatelessWidget {
               kind: SolvilleIconKind.waterCan,
               size: iconSize,
             ),
-            label: '${state.farmer.waterCharges}/${state.maxWaterCharges}',
+            label: '$water/${state.maxWaterCharges}',
             tooltip: l10n.hudWaterTooltip,
             isMeter: true,
-            highlighted: state.farmer.waterCharges == 0,
-            backgroundColor: state.farmer.waterCharges == 0
-                ? const Color(0xFFFFE082)
-                : const Color(0xFFE1F5FE),
+            highlighted: isLowWater,
+            backgroundColor: isEmptyWater
+                ? const Color(0xFFFFD8C8)
+                : (isLowWater
+                      ? const Color(0xFFFFECB3)
+                      : const Color(0xFFE1F5FE)),
+            borderColor: isEmptyWater
+                ? const Color(0xFFD84315)
+                : (isLowWater ? const Color(0xFFE65100) : null),
             padding: pillPadding,
             borderRadius: pillRadius,
             fontSize: pillFontSize,
             emojiSize: pillEmojiSize,
             onTap: controller.refillOrFocusWell,
           ),
+          if (!isMobile) dayWeatherPill,
           meterDivider,
           _focusWrap(
             SolvillePillButton(
@@ -206,6 +271,7 @@ class TopStatusBar extends StatelessWidget {
                     emojiSize: pillEmojiSize,
                     onTap: onToggleJournal!,
                   ),
+          if (isMobile) dayWeatherPill,
           _focusWrap(
             SolvillePillButton(
               emoji: '🏆',
@@ -228,6 +294,7 @@ class TopStatusBar extends StatelessWidget {
             ),
             dim: dimSecondary,
           ),
+          if (isMobile) dayWeatherPill,
           SolvillePillButton(
             emoji: controller.bgmTrack.shortEmoji,
             leadingIcon: SolvilleIcon(kind: bgmIconKind, size: iconSize),
@@ -358,5 +425,189 @@ class TopStatusBar extends StatelessWidget {
       result.add(children[i]);
     }
     return result;
+  }
+}
+
+/// Animated rolling coin meter that smoothly counts up/down, pops briefly on
+/// coin gain, and floats a fleeting `+N` emerald/gold chip without shifting HUD width.
+class _RollingCoinPill extends StatefulWidget {
+  const _RollingCoinPill({
+    required this.coins,
+    required this.iconSize,
+    required this.tooltip,
+    required this.padding,
+    required this.borderRadius,
+    required this.fontSize,
+    required this.emojiSize,
+    required this.onTap,
+  });
+
+  final int coins;
+  final double iconSize;
+  final String tooltip;
+  final EdgeInsetsGeometry padding;
+  final double borderRadius;
+  final double fontSize;
+  final double emojiSize;
+  final VoidCallback onTap;
+
+  @override
+  State<_RollingCoinPill> createState() => _RollingCoinPillState();
+}
+
+class _RollingCoinPillState extends State<_RollingCoinPill>
+    with TickerProviderStateMixin {
+  late final AnimationController _rollController;
+  late final AnimationController _deltaController;
+  late int _fromCoins;
+  late int _toCoins;
+  int _deltaAmount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _fromCoins = widget.coins;
+    _toCoins = widget.coins;
+    _rollController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+      value: 1.0,
+    );
+    _deltaController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1050),
+    )..addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _deltaAmount = 0);
+      }
+    });
+  }
+
+  int get _currentDisplayedCoins {
+    final t = Curves.easeOutCubic.transform(_rollController.value);
+    return (_fromCoins + (_toCoins - _fromCoins) * t).round();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RollingCoinPill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.coins != oldWidget.coins) {
+      final diff = widget.coins - oldWidget.coins;
+      _fromCoins = _currentDisplayedCoins;
+      _toCoins = widget.coins;
+      _rollController.forward(from: 0.0);
+      if (diff > 0) {
+        _deltaAmount = _deltaController.isAnimating
+            ? (_deltaAmount + diff)
+            : diff;
+        _deltaController.forward(from: 0.0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _rollController.dispose();
+    _deltaController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        AnimatedBuilder(
+          animation: Listenable.merge(<Listenable>[
+            _rollController,
+            _deltaController,
+          ]),
+          builder: (context, _) {
+            final displayed = _currentDisplayedCoins;
+            final deltaT = _deltaController.value;
+            final popScale = (_deltaAmount > 0 && _deltaController.isAnimating && deltaT < 0.30)
+                ? 1.0 + 0.10 * math.sin((deltaT / 0.30) * math.pi)
+                : 1.0;
+            return Transform.scale(
+              scale: popScale,
+              child: SolvillePillButton(
+                emoji: '☀️',
+                leadingIcon: SolvilleIcon(
+                  kind: SolvilleIconKind.sunCoin,
+                  size: widget.iconSize,
+                ),
+                label: '$displayed',
+                tooltip: widget.tooltip,
+                isMeter: true,
+                highlighted: _deltaAmount > 0 && _deltaController.isAnimating && deltaT < 0.35,
+                backgroundColor: const Color(0xFFFFF8E1),
+                padding: widget.padding,
+                borderRadius: widget.borderRadius,
+                fontSize: widget.fontSize,
+                emojiSize: widget.emojiSize,
+                onTap: widget.onTap,
+              ),
+            );
+          },
+        ),
+        if (_deltaAmount > 0)
+          Positioned(
+            top: -7,
+            right: -2,
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _deltaController,
+                builder: (context, child) {
+                  final t = _deltaController.value;
+                  final opacity = t < 0.15
+                      ? (t / 0.15)
+                      : (t > 0.65 ? (1.0 - (t - 0.65) / 0.35) : 1.0);
+                  return Opacity(
+                    opacity: opacity.clamp(0.0, 1.0),
+                    child: Transform.translate(
+                      offset: Offset(0, -6.0 * Curves.easeOut.transform(t)),
+                      child: child,
+                    ),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[Color(0xFF66BB6A), Color(0xFF2E7D32)],
+                    ),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: const Color(0xFFFFE082),
+                      width: 1.2,
+                    ),
+                    boxShadow: const <BoxShadow>[
+                      BoxShadow(
+                        color: Color(0x441B5E20),
+                        blurRadius: 3,
+                        offset: Offset(0, 1.5),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    '+$_deltaAmount',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 9.5,
+                      height: 1.05,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }

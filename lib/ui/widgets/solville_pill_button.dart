@@ -12,6 +12,7 @@ class SolvillePillButton extends StatefulWidget {
     required this.backgroundColor,
     required this.onTap,
     this.leadingIcon,
+    this.customContent,
     this.tooltip,
     this.semanticsLabel,
     this.badgeEmoji,
@@ -21,10 +22,14 @@ class SolvillePillButton extends StatefulWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     this.fontSize = 12.5,
     this.emojiSize = 14,
+    this.borderColor,
+    this.progressValue,
+    this.progressColor,
   });
 
   final String emoji;
   final Widget? leadingIcon;
+  final Widget? customContent;
   final String label;
   final Color backgroundColor;
   final VoidCallback onTap;
@@ -37,6 +42,9 @@ class SolvillePillButton extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final double fontSize;
   final double emojiSize;
+  final Color? borderColor;
+  final double? progressValue;
+  final Color? progressColor;
 
   @override
   State<SolvillePillButton> createState() => _SolvillePillButtonState();
@@ -92,11 +100,12 @@ class _SolvillePillButtonState extends State<SolvillePillButton> {
 
     final borderColor = _focused
         ? SolvilleTheme.focusRing
-        : (widget.highlighted
-              ? const Color(0xFFE65100)
-              : (widget.isMeter
-                    ? const Color(0x886D4C41)
-                    : const Color(0x996D442B)));
+        : (widget.borderColor ??
+              (widget.highlighted
+                  ? const Color(0xFFE65100)
+                  : (widget.isMeter
+                        ? const Color(0x886D4C41)
+                        : const Color(0x996D442B))));
     final borderWidth = _focused
         ? 2.0
         : (widget.highlighted ? 1.9 : (widget.isMeter ? 1.3 : 1.4));
@@ -217,67 +226,9 @@ class _SolvillePillButtonState extends State<SolvillePillButton> {
               child: Padding(
                 padding: EdgeInsets.only(top: topPad, bottom: currentLip),
                 child: Container(
-                  padding: widget.padding,
+                  padding: widget.progressValue == null ? widget.padding : null,
                   decoration: decoration,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (widget.leadingIcon != null || widget.emoji.isNotEmpty)
-                        widget.leadingIcon ??
-                            Text(
-                              widget.emoji,
-                              style: TextStyle(fontSize: widget.emojiSize),
-                            ),
-                      if (widget.label.isNotEmpty) ...<Widget>[
-                        if (widget.leadingIcon != null ||
-                            widget.emoji.isNotEmpty)
-                          const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            widget.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: SolvilleTheme.timberDark,
-                              fontWeight: FontWeight.w800,
-                              fontSize: widget.fontSize,
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (widget.badgeEmoji != null &&
-                          widget.badgeEmoji!.isNotEmpty) ...<Widget>[
-                        const SizedBox(width: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: <Color>[
-                                Color(0xFFFFF176),
-                                Color(0xFFFFB300),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: const Color(0x888C5320),
-                              width: 1.0,
-                            ),
-                          ),
-                          child: Text(
-                            widget.badgeEmoji!,
-                            style: TextStyle(
-                              fontSize: (widget.emojiSize - 1).clamp(10, 14),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  child: _buildBody(context),
                 ),
               ),
             ),
@@ -290,5 +241,92 @@ class _SolvillePillButtonState extends State<SolvillePillButton> {
       return Tooltip(message: widget.tooltip!, child: button);
     }
     return button;
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final row =
+        widget.customContent ??
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (widget.leadingIcon != null || widget.emoji.isNotEmpty)
+              widget.leadingIcon ??
+                  Text(
+                    widget.emoji,
+                    style: TextStyle(fontSize: widget.emojiSize),
+                  ),
+            if (widget.label.isNotEmpty) ...<Widget>[
+              if (widget.leadingIcon != null || widget.emoji.isNotEmpty)
+                const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: SolvilleTheme.timberDark,
+                    fontWeight: FontWeight.w800,
+                    fontSize: widget.fontSize,
+                  ),
+                ),
+              ),
+            ],
+            if (widget.badgeEmoji != null &&
+                widget.badgeEmoji!.isNotEmpty) ...<Widget>[
+              const SizedBox(width: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[Color(0xFFFFF176), Color(0xFFFFB300)],
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: const Color(0x888C5320),
+                    width: 1.0,
+                  ),
+                ),
+                child: Text(
+                  widget.badgeEmoji!,
+                  style: TextStyle(
+                    fontSize: (widget.emojiSize - 1).clamp(10, 14),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+
+    final progress = widget.progressValue;
+    if (progress == null) return row;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(
+        (widget.borderRadius - 1.2).clamp(0.0, 100.0),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          Padding(padding: widget.padding, child: row),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SizedBox(
+              height: 2.5,
+              child: LinearProgressIndicator(
+                value: progress.clamp(0.0, 1.0),
+                backgroundColor: const Color(0x286D442B),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  widget.progressColor ?? SolvilleTheme.sunGold,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

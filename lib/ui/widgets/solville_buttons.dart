@@ -481,6 +481,7 @@ class SolvilleChip extends StatelessWidget {
     required this.onTap,
     this.leading,
     this.selected = false,
+    this.highlighted = false,
     this.selectedTone = SolvilleButtonTone.amber,
     this.unselectedTone = SolvilleButtonTone.cream,
     this.backgroundColor,
@@ -493,6 +494,7 @@ class SolvilleChip extends StatelessWidget {
   final String label;
   final Widget? leading;
   final bool selected;
+  final bool highlighted;
   final VoidCallback? onTap;
   final SolvilleButtonTone selectedTone;
   final SolvilleButtonTone unselectedTone;
@@ -550,8 +552,10 @@ class SolvilleChip extends StatelessWidget {
             border: Border.all(
               color: (selected || isFocused)
                   ? SolvilleTheme.focusRing
-                  : basePalette.border,
-              width: (selected || isFocused) ? 1.8 : 1.3,
+                  : (highlighted ? SolvilleTheme.sunGold : basePalette.border),
+              width: (selected || isFocused)
+                  ? 1.8
+                  : (highlighted ? 1.6 : 1.3),
             ),
             boxShadow: <BoxShadow>[
               BoxShadow(
@@ -570,6 +574,13 @@ class SolvilleChip extends StatelessWidget {
                   color: Color(0x4DFFCA28),
                   offset: Offset(0, 2),
                   blurRadius: 3.5,
+                )
+              else if (highlighted)
+                const BoxShadow(
+                  color: Color(0x55FFCA28),
+                  offset: Offset(0, 1.5),
+                  blurRadius: 4.5,
+                  spreadRadius: 0.6,
                 )
               else if (isHovered && !isDown)
                 BoxShadow(

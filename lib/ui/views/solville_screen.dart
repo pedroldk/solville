@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain/models/catalog.dart';
+import '../../domain/models/solville_toast.dart';
 import '../../game/solville_game.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/solville_l10n_extensions.dart';
@@ -620,17 +621,31 @@ class _SolvilleScreenState extends State<SolvilleScreen>
                           onTap: _openMarket,
                         ),
                       if (express != null)
-                        SolvillePillButton(
-                          emoji: '',
-                          label:
-                              '⚡ ${SolvilleCatalog.productEmoji(express.product)} ${express.deliveredCount}/${express.requiredCount} +${express.bonusCoins}☀️ • ${express.remainingSeconds.ceil()}s',
-                          highlighted: true,
-                          backgroundColor: const Color(0xFFFFF3E0),
-                          padding: compactBadgePad,
-                          borderRadius: badgeRadius,
-                          fontSize: badgeFontSize,
-                          emojiSize: badgeFontSize + 1,
-                          onTap: _openMarket,
+                        Builder(
+                          builder: (context) {
+                            final isUrgent = express.remainingSeconds <= 15.0;
+                            return SolvillePillButton(
+                              emoji: '',
+                              label:
+                                  '⚡ ${SolvilleCatalog.productEmoji(express.product)} ${express.deliveredCount}/${express.requiredCount} +${express.bonusCoins}☀️ • ${express.remainingSeconds.ceil()}s',
+                              highlighted: true,
+                              backgroundColor: isUrgent
+                                  ? const Color(0xFFFFD8C8)
+                                  : const Color(0xFFFFF3E0),
+                              borderColor: isUrgent
+                                  ? const Color(0xFFD84315)
+                                  : const Color(0xFFE65100),
+                              progressValue: express.progressFraction,
+                              progressColor: isUrgent
+                                  ? const Color(0xFFD84315)
+                                  : SolvilleTheme.sunGold,
+                              padding: compactBadgePad,
+                              borderRadius: badgeRadius,
+                              fontSize: badgeFontSize,
+                              emojiSize: badgeFontSize + 1,
+                              onTap: _openMarket,
+                            );
+                          },
                         ),
                       if (state.market.isRushActive)
                         SolvilleBadge(
@@ -643,16 +658,25 @@ class _SolvilleScreenState extends State<SolvilleScreen>
                           fontSize: badgeFontSize,
                         ),
                       if (state.comboStreak >= 2)
-                        SolvilleBadge(
-                          label: '✨ ${state.comboStreak}×',
-                          color: const Color(0xFFE8F5E9),
-                          borderColor: const Color(0xFF2E7D32),
-                          textColor: const Color(0xFF1B5E20),
+                        _ComboStreakBadge(
+                          streak: state.comboStreak,
+                          timerFraction: (state.comboTimer / 7.0).clamp(
+                            0.0,
+                            1.0,
+                          ),
                           padding: compactBadgePad,
                           borderRadius: badgeRadius,
                           fontSize: badgeFontSize,
                         ),
                     ];
+
+                    final showQuestRow =
+                        !_questPinCollapsed && activeQuest != null;
+                    final showPauseBanner =
+                        widget.controller.isPaused &&
+                        !_isDayStatsOpen &&
+                        (ModalRoute.of(context)?.isCurrent ?? true);
+                    final toastTone = _toastToneFor(toastData?.kind);
 
                     return Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -677,128 +701,135 @@ class _SolvilleScreenState extends State<SolvilleScreen>
                                       _questPinCollapsed = !_questPinCollapsed;
                                     }),
                                   ),
-                                  if (!_questPinCollapsed &&
-                                      (activeQuest != null || showEventBadges))
+                                  if (isCompactScreen &&
+                                      (showQuestRow || showEventBadges))
                                     _TopHudSlideFadeIn(
                                       key: ValueKey<String>(
-                                        'quest-row-${activeQuest?.id ?? 'none'}-$isCompactScreen',
+                                        'compact-subrow-$showQuestRow-${activeQuest?.id ?? 'none'}',
                                       ),
-                                      child: isCompactScreen
-                                          ? Padding(
-                                              padding: const EdgeInsets.only(
-                                                top: 2,
-                                                left: 8,
-                                                right: 8,
-                                              ),
-                                              child: Align(
-                                                alignment: Alignment.center,
-                                                child: SingleChildScrollView(
-                                                  scrollDirection:
-                                                      Axis.horizontal,
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: <Widget>[
-                                                      if (activeQuest != null)
-                                                        buildQuestPill(
-                                                          compact: true,
-                                                        ),
-                                                      for (final badge
-                                                          in eventBadgeWidgets)
-                                                        Padding(
-                                                          padding:
-                                                              const EdgeInsets.only(
-                                                                left: 5,
-                                                              ),
-                                                          child: badge,
-                                                        ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                            )
-                                          : Column(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          top: 2,
+                                          left: 8,
+                                          right: 8,
+                                        ),
+                                        child: Align(
+                                          alignment: Alignment.center,
+                                          child: SingleChildScrollView(
+                                            scrollDirection: Axis.horizontal,
+                                            child: Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: <Widget>[
-                                                if (activeQuest != null)
+                                                if (showQuestRow)
+                                                  buildQuestPill(compact: true),
+                                                for (var i = 0;
+                                                    i < eventBadgeWidgets.length;
+                                                    i++)
                                                   Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                          top: 4,
-                                                          left: 10,
-                                                          right: 10,
-                                                        ),
-                                                    child: ConstrainedBox(
-                                                      constraints:
-                                                          const BoxConstraints(
-                                                            maxWidth: 680,
-                                                          ),
-                                                      child: buildQuestPill(
-                                                        compact: false,
-                                                      ),
+                                                    padding: EdgeInsets.only(
+                                                      left:
+                                                          (showQuestRow || i > 0)
+                                                          ? 5
+                                                          : 0,
                                                     ),
-                                                  ),
-                                                if (showEventBadges)
-                                                  Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                          top: 4,
-                                                          left: 12,
-                                                          right: 12,
-                                                        ),
-                                                    child: Wrap(
-                                                      spacing: 6,
-                                                      runSpacing: 4,
-                                                      alignment:
-                                                          WrapAlignment.center,
-                                                      children:
-                                                          eventBadgeWidgets,
-                                                    ),
+                                                    child: eventBadgeWidgets[i],
                                                   ),
                                               ],
-                                            ),
-                                    ),
-                                  if (toast != null)
-                                    _TopHudSlideFadeIn(
-                                      key: ValueKey<String>('toast-$toast'),
-                                      child: IgnorePointer(
-                                        child: Semantics(
-                                          liveRegion: true,
-                                          child: Padding(
-                                            padding: const EdgeInsets.only(
-                                              top: 6,
-                                              left: 16,
-                                              right: 16,
-                                            ),
-                                            child: ConstrainedBox(
-                                              constraints: const BoxConstraints(
-                                                maxWidth: 460,
-                                              ),
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 14,
-                                                      vertical: 7,
-                                                    ),
-                                                decoration:
-                                                    SolvilleTheme.hudBarDecoration(
-                                                      radius: 18,
-                                                    ),
-                                                child: Text(
-                                                  toast,
-                                                  textAlign: TextAlign.center,
-                                                  style: const TextStyle(
-                                                    color: SolvilleTheme
-                                                        .timberDark,
-                                                    fontWeight: FontWeight.w800,
-                                                    fontSize: 13,
-                                                  ),
-                                                ),
-                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
+                                    ),
+                                  if (!isCompactScreen && showQuestRow)
+                                    _TopHudSlideFadeIn(
+                                      key: ValueKey<String>(
+                                        'quest-row-${activeQuest.id}',
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          top: 4,
+                                          left: 10,
+                                          right: 10,
+                                        ),
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 680,
+                                          ),
+                                          child: buildQuestPill(compact: false),
+                                        ),
+                                      ),
+                                    ),
+                                  if (!isCompactScreen && showEventBadges)
+                                    _TopHudSlideFadeIn(
+                                      key: const ValueKey<String>(
+                                        'event-badges-desktop',
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          top: 4,
+                                          left: 12,
+                                          right: 12,
+                                        ),
+                                        child: Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          alignment: WrapAlignment.center,
+                                          children: eventBadgeWidgets,
+                                        ),
+                                      ),
+                                    ),
+                                  if (showPauseBanner)
+                                    _TopHudSlideFadeIn(
+                                      key: const ValueKey<String>('pause-banner'),
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          top: 6,
+                                          left: 12,
+                                          right: 12,
+                                        ),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 5,
+                                          ),
+                                          decoration:
+                                              SolvilleTheme.hudBarDecoration(
+                                                radius: 18,
+                                              ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: <Widget>[
+                                              const Text(
+                                                '⏸️',
+                                                style: TextStyle(fontSize: 15),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              SolvilleButton(
+                                                label: '▶',
+                                                tone: SolvilleButtonTone.emerald,
+                                                compact: true,
+                                                borderRadius: 11,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 4,
+                                                    ),
+                                                onPressed: widget
+                                                    .controller
+                                                    .togglePause,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  if (toast != null)
+                                    _SemanticToastBanner(
+                                      key: ValueKey<String>(
+                                        'toast-${toastTone.name}-$toast',
+                                      ),
+                                      message: toast,
+                                      tone: toastTone,
                                     ),
                                 ],
                               ),
@@ -854,6 +885,308 @@ class _TopHudSlideFadeIn extends StatelessWidget {
         );
       },
       child: child,
+    );
+  }
+}
+
+enum _ToastTone { celebration, warning, info }
+
+_ToastTone _toastToneFor(SolvilleToastKind? kind) {
+  if (kind == null) return _ToastTone.info;
+  switch (kind) {
+    case SolvilleToastKind.trophyUnlocked:
+    case SolvilleToastKind.questRewardClaimed:
+    case SolvilleToastKind.tutorialComplete:
+    case SolvilleToastKind.expandedIsle:
+    case SolvilleToastKind.lifetimePassActivated:
+    case SolvilleToastKind.goldenHarvest:
+    case SolvilleToastKind.villageRushStarted:
+    case SolvilleToastKind.expressOrderComplete:
+    case SolvilleToastKind.landmarkDiscovered:
+      return _ToastTone.celebration;
+    case SolvilleToastKind.needCoinsSeedLicense:
+    case SolvilleToastKind.needCoinsForUpgrade:
+    case SolvilleToastKind.needCoinsForSeed:
+    case SolvilleToastKind.needCoinsForCompost:
+    case SolvilleToastKind.needCoinsForFeed:
+    case SolvilleToastKind.needCoinsForBuild:
+    case SolvilleToastKind.handsFull:
+    case SolvilleToastKind.stallFull:
+    case SolvilleToastKind.actionQueueFull:
+    case SolvilleToastKind.pathBlocked:
+      return _ToastTone.warning;
+    default:
+      return _ToastTone.info;
+  }
+}
+
+class _SemanticToastBanner extends StatelessWidget {
+  const _SemanticToastBanner({
+    super.key,
+    required this.message,
+    required this.tone,
+  });
+
+  final String message;
+  final _ToastTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final BoxDecoration decoration;
+    final Widget? leading;
+    final Color textColor;
+
+    switch (tone) {
+      case _ToastTone.celebration:
+        decoration = BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: <double>[0.0, 0.25, 1.0],
+            colors: <Color>[
+              Color(0xFFFFFDE7),
+              Color(0xFFFFE57F),
+              Color(0xFFFFCA28),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE65100), width: 2.1),
+          boxShadow: const <BoxShadow>[
+            BoxShadow(
+              color: Color(0xFFB35600),
+              offset: Offset(0, 3),
+              blurRadius: 0,
+            ),
+            BoxShadow(
+              color: Color(0x66FFCA28),
+              offset: Offset(0, 4),
+              blurRadius: 10,
+              spreadRadius: 1,
+            ),
+          ],
+        );
+        leading = const Text('✨', style: TextStyle(fontSize: 14));
+        textColor = SolvilleTheme.timberDark;
+      case _ToastTone.warning:
+        decoration = BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[Color(0xFFFFFBF7), Color(0xFFFFE4D2)],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFD84315), width: 1.9),
+          boxShadow: const <BoxShadow>[
+            BoxShadow(
+              color: Color(0xFF9C2507),
+              offset: Offset(0, 2.5),
+              blurRadius: 0,
+            ),
+            BoxShadow(
+              color: Color(0x28D84315),
+              offset: Offset(0, 4),
+              blurRadius: 6,
+            ),
+          ],
+        );
+        leading = const Icon(
+          Icons.info_outline_rounded,
+          size: 16,
+          color: Color(0xFFD84315),
+        );
+        textColor = const Color(0xFF5D1B09);
+      case _ToastTone.info:
+        decoration = SolvilleTheme.hudBarDecoration(radius: 18);
+        leading = null;
+        textColor = SolvilleTheme.timberDark;
+    }
+
+    final pill = IgnorePointer(
+      child: Semantics(
+        liveRegion: true,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6, left: 16, right: 16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: decoration,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (leading != null) ...<Widget>[
+                    leading,
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: textColor,
+                        fontWeight: tone == _ToastTone.celebration
+                            ? FontWeight.w900
+                            : FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  if (tone == _ToastTone.celebration) ...<Widget>[
+                    const SizedBox(width: 6),
+                    const Text('✨', style: TextStyle(fontSize: 14)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (tone == _ToastTone.celebration) {
+      return TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 360),
+        curve: Curves.elasticOut,
+        builder: (context, t, child) {
+          return Opacity(
+            opacity: t.clamp(0.0, 1.0),
+            child: Transform.scale(scale: 0.86 + 0.14 * t, child: child),
+          );
+        },
+        child: pill,
+      );
+    }
+
+    if (tone == _ToastTone.warning) {
+      return TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+        builder: (context, t, child) {
+          final nudgeX = math.sin(t * math.pi * 3.0) * (1.0 - t) * 5.0;
+          return Opacity(
+            opacity: t.clamp(0.0, 1.0),
+            child: Transform.translate(offset: Offset(nudgeX, 0), child: child),
+          );
+        },
+        child: pill,
+      );
+    }
+
+    return _TopHudSlideFadeIn(child: pill);
+  }
+}
+
+class _ComboStreakBadge extends StatelessWidget {
+  const _ComboStreakBadge({
+    required this.streak,
+    required this.timerFraction,
+    required this.padding,
+    required this.borderRadius,
+    required this.fontSize,
+  });
+
+  final int streak;
+  final double timerFraction;
+  final EdgeInsetsGeometry padding;
+  final double borderRadius;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final (
+      String icon,
+      Color bgColor,
+      Color borderColor,
+      Color textColor,
+      Color barColor,
+    ) = streak >= 6
+        ? (
+            '🔥',
+            const Color(0xFFFFE082),
+            const Color(0xFFE65100),
+            const Color(0xFFBF360C),
+            const Color(0xFFE65100),
+          )
+        : (streak >= 4
+              ? (
+                  '🌟',
+                  const Color(0xFFFFF59D),
+                  const Color(0xFFF57F17),
+                  const Color(0xFF4E342E),
+                  const Color(0xFFF57F17),
+                )
+              : (
+                  '✨',
+                  const Color(0xFFE8F5E9),
+                  const Color(0xFF2E7D32),
+                  const Color(0xFF1B5E20),
+                  const Color(0xFF2E7D32),
+                ));
+
+    final topTint = Color.lerp(bgColor, Colors.white, 0.45)!;
+
+    return TweenAnimationBuilder<double>(
+      key: ValueKey<int>(streak),
+      tween: Tween<double>(begin: 1.24, end: 1.0),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutBack,
+      builder: (context, scale, child) =>
+          Transform.scale(scale: scale, child: child),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[topTint, bgColor],
+          ),
+          borderRadius: BorderRadius.circular(borderRadius),
+          border: Border.all(color: borderColor, width: 1.4),
+          boxShadow: const <BoxShadow>[
+            BoxShadow(
+              color: Color(0x163E2723),
+              offset: Offset(0, 1.5),
+              blurRadius: 2,
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(
+            (borderRadius - 1.2).clamp(0.0, 100.0),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              Padding(
+                padding: padding,
+                child: Text(
+                  '$icon $streak×',
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: textColor,
+                    fontWeight: FontWeight.w900,
+                    fontSize: fontSize,
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SizedBox(
+                  height: 2.5,
+                  child: LinearProgressIndicator(
+                    value: timerFraction,
+                    backgroundColor: const Color(0x226D442B),
+                    valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
