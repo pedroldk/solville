@@ -71,6 +71,22 @@ class SolvilleController extends ChangeNotifier {
   late GameState _state;
   GameState get state => _state;
 
+  int _lastCoinDelta = 0;
+  int get lastCoinDelta => _lastCoinDelta;
+
+  int _coinDeltaEpoch = 0;
+  int get coinDeltaEpoch => _coinDeltaEpoch;
+
+  void _setState(GameState nextState) {
+    final prevCoins = _state.coins;
+    _state = nextState;
+    final delta = nextState.coins - prevCoins;
+    if (delta != 0) {
+      _lastCoinDelta = delta;
+      _coinDeltaEpoch++;
+    }
+  }
+
   EntitlementState _entitlements;
   EntitlementState get entitlements => _entitlements;
 
@@ -291,7 +307,7 @@ class SolvilleController extends ChangeNotifier {
       dt,
       isSunPassActive: isSunPassActive,
     );
-    _state = result.state;
+    _setState(result.state);
     final hasEvents = result.events.isNotEmpty;
     _dispatchEvents(result.events);
 
@@ -344,6 +360,7 @@ class SolvilleController extends ChangeNotifier {
 
     // Direct world-landmark shortcuts when appropriate!
     if (tile.structure == StructureType.farmhouse) {
+      unawaited(_sound.playModalChime(opening: true));
       onRequestOpenHomesteadModal?.call();
       notifyListeners();
       return;
@@ -357,6 +374,7 @@ class SolvilleController extends ChangeNotifier {
         );
 
     if (tile.structure == StructureType.marketStall && !willHaveCrates) {
+      unawaited(_sound.playModalChime(opening: true));
       onRequestOpenMarketModal?.call();
       notifyListeners();
       return;
@@ -365,6 +383,7 @@ class SolvilleController extends ChangeNotifier {
     if (tile.structure == StructureType.barn &&
         !willHaveCrates &&
         _state.totalBarnCrates == 0) {
+      unawaited(_sound.playModalChime(opening: true));
       onRequestOpenMarketModal?.call();
       notifyListeners();
       return;
@@ -414,10 +433,22 @@ class SolvilleController extends ChangeNotifier {
     if (result.state.actionQueue.length > prevQueueLen) {
       final added = result.state.actionQueue.last;
       if (_warnIfActionNeedsCoins(added, tile)) {
+        unawaited(_sound.playGentleError());
         _triggerHaptic(_HapticKind.selection);
         _notifyHud();
         return;
       }
+      unawaited(_sound.playQueueTick(result.state.actionQueue.length));
+    } else if (result.events.isEmpty) {
+      final blockedBuildOrLane =
+          (pos.y == 0 && tile.structure != StructureType.marketStall) ||
+          (_state.activeTool == ToolMode.build &&
+              (tile.structure != StructureType.none ||
+                  tile.crop != null ||
+                  tile.droppedCrate != null));
+      unawaited(
+        blockedBuildOrLane ? _sound.playGentleError() : _sound.playUiTap(),
+      );
     }
     _applyStep(result, haptic: result.state.actionQueue.length > prevQueueLen);
   }
@@ -493,6 +524,7 @@ class SolvilleController extends ChangeNotifier {
   /// Opens the Market & Barn modal (e.g. from the stall's on-canvas signpost).
   void openMarketModal() {
     notifyUserGestureForAudio();
+    unawaited(_sound.playModalChime(opening: true));
     onRequestOpenMarketModal?.call();
     notifyListeners();
   }
@@ -512,7 +544,9 @@ class SolvilleController extends ChangeNotifier {
   bool get paintSweepMode => _paintSweepMode;
 
   void togglePaintSweepMode() {
+    notifyUserGestureForAudio();
     _paintSweepMode = !_paintSweepMode;
+    unawaited(_sound.playUiTap());
     _triggerGentleHaptic();
     notifyListeners();
   }
@@ -542,28 +576,77 @@ class SolvilleController extends ChangeNotifier {
 
     final prevLen = _state.actionQueue.length;
     final result = _engine.enqueueTileTap(_state, pos);
+    final added = result.state.actionQueue.length > prevLen;
+    if (added) {
+      unawaited(_sound.playQueueTick(result.state.actionQueue.length));
+    }
     _applyStep(
       result,
       gestureAudio: false,
-      haptic: result.state.actionQueue.length > prevLen,
+      haptic: added,
     );
   }
 
   void handleTileSecondaryTap(GridPos pos) {
     notifyUserGestureForAudio();
     final before = _state.actionQueue.length;
-    _state = _engine.cancelActionsAt(_state, pos);
+    _setState(_engine.cancelActionsAt(_state, pos));
     if (_state.actionQueue.length < before) {
+      unawaited(_sound.playUiTap());
       _triggerGentleHaptic();
-      notifyListeners();
+      _notifyHud();
     }
   }
 
-  void clearActionQueue() {
+  /// Cancels only the most recently queued task cleanly without wiping the queue.
+  void undoLastQueuedAction() {
+    notifyUserGestureForAudio();
     if (_state.actionQueue.isEmpty) return;
-    _state = _engine.clearQueue(_state);
+    _setState(_engine.undoLastAction(_state));
+    unawaited(_sound.playUiTap());
     _triggerGentleHaptic();
-    notifyListeners();
+    _notifyHud();
+  }
+
+  void clearActionQueue() {
+    notifyUserGestureForAudio();
+    if (_state.actionQueue.isEmpty) return;
+    _setState(_engine.clearQueue(_state));
+    unawaited(_sound.playUiTap());
+    _triggerGentleHaptic();
+    _notifyHud();
+  }
+
+  /// Focuses the Market Stall and queues crate delivery when carrying crates,
+  /// or opens the Market modal when hands are empty.
+  void deliverCarriedCratesToStall() {
+    notifyUserGestureForAudio();
+    if (_state.farmer.carriedCrates.isNotEmpty) {
+      _inspectedTile = FarmSimulationEngine.marketStallPos;
+      onRequestFocusTile?.call(FarmSimulationEngine.marketStallPos);
+      final alreadyQueued = _state.actionQueue.any(
+        (a) =>
+            a.target == FarmSimulationEngine.marketStallPos &&
+            a.kind == ActionKind.sellAtStall,
+      );
+      if (!alreadyQueued) {
+        final prevLen = _state.actionQueue.length;
+        final result = _engine.enqueueTileTap(
+          _state,
+          FarmSimulationEngine.marketStallPos,
+        );
+        if (result.state.actionQueue.length > prevLen) {
+          unawaited(_sound.playQueueTick(result.state.actionQueue.length));
+        }
+        _applyStep(result, haptic: true);
+      } else {
+        unawaited(_sound.playUiTap());
+        _triggerGentleHaptic();
+        notifyListeners();
+      }
+    } else {
+      openMarketModal();
+    }
   }
 
   void untillTile(GridPos pos) {
@@ -689,6 +772,7 @@ class SolvilleController extends ChangeNotifier {
 
   void selectTool(ToolMode tool) {
     _inspectedTile = null;
+    unawaited(_sound.playUiTap());
     _applyState(_engine.selectTool(_state, tool), haptic: true);
   }
 
@@ -706,6 +790,11 @@ class SolvilleController extends ChangeNotifier {
       );
       return;
     }
+    if (_state.hasSeedAccess(seed)) {
+      unawaited(_sound.playUiTap());
+    } else {
+      unawaited(_sound.playGentleError());
+    }
     _applyState(_engine.selectSeed(_state, seed), haptic: true);
   }
 
@@ -721,20 +810,27 @@ class SolvilleController extends ChangeNotifier {
       );
       return;
     }
+    unawaited(_sound.playUiTap());
     _applyState(_engine.selectBuildItem(_state, item), haptic: true);
   }
 
-  void setPricingStance(PricingStance stance) => _applyState(
-    _engine.setPricingStance(_state, stance),
-    gestureAudio: false,
-    haptic: true,
-    save: true,
-  );
+  void setPricingStance(PricingStance stance) {
+    unawaited(_sound.playUiTap());
+    _applyState(
+      _engine.setPricingStance(_state, stance),
+      gestureAudio: false,
+      haptic: true,
+      save: true,
+    );
+  }
 
   void stockStallFromBarn(ProductId product) {
     final prevStallLen = _state.market.stallCrates.length;
     final res = _engine.moveBarnCrateToStall(_state, product);
     final moved = res.state.market.stallCrates.length > prevStallLen;
+    if (moved) {
+      unawaited(_sound.playCrateStock());
+    }
     _applyStep(
       res,
       gestureAudio: false,
@@ -768,7 +864,7 @@ class SolvilleController extends ChangeNotifier {
       for (var i = 0; i < entry.value; i++) {
         final prevLen = _state.market.stallCrates.length;
         final res = _engine.moveBarnCrateToStall(_state, entry.key);
-        _state = res.state;
+        _setState(res.state);
         _dispatchEvents(res.events);
         if (_state.market.stallCrates.length == prevLen) {
           // Stall reached max capacity; avoid spamming stallFull events.
@@ -781,6 +877,7 @@ class SolvilleController extends ChangeNotifier {
       }
     }
     if (moved > 0) {
+      unawaited(_sound.playCrateStock());
       _triggerHaptic(_HapticKind.light);
       unawaited(_saveRepo.saveGame(_state));
     }
@@ -825,11 +922,13 @@ class SolvilleController extends ChangeNotifier {
 
   void openSunPassModal() {
     notifyUserGestureForAudio();
+    unawaited(_sound.playModalChime(opening: true));
     onRequestOpenSunPassModal?.call();
     notifyListeners();
   }
 
   void _promptSunPassFor(String itemName, {SolvilleToast? toast}) {
+    unawaited(_sound.playModalChime(opening: true));
     _showToast(
       '☀️ $itemName is part of the Cozy Version! Unlock everything forever with a one-time purchase.',
       toast: toast,
@@ -1008,6 +1107,7 @@ class SolvilleController extends ChangeNotifier {
   Future<void> resetNewFarm() async {
     await _saveRepo.clearSave();
     _state = _engine.createNewGame();
+    _lastCoinDelta = 0;
     _syncDayStartBaselines();
     _inspectedTile = null;
     _showToast(
@@ -1068,7 +1168,7 @@ class SolvilleController extends ChangeNotifier {
     bool save = false,
   }) {
     if (gestureAudio) notifyUserGestureForAudio();
-    _state = nextState;
+    _setState(nextState);
     if (haptic) _triggerHaptic(hapticKind);
     if (save) unawaited(_saveRepo.saveGame(_state));
     _notifyHud();
@@ -1082,7 +1182,7 @@ class SolvilleController extends ChangeNotifier {
     bool save = false,
   }) {
     if (gestureAudio) notifyUserGestureForAudio();
-    _state = result.state;
+    _setState(result.state);
     final eventHaptic = _dispatchEvents(result.events);
     if (haptic && eventHaptic == null) _triggerHaptic(hapticKind);
     if (save) unawaited(_saveRepo.saveGame(_state));
@@ -1105,6 +1205,20 @@ class SolvilleController extends ChangeNotifier {
         SolvilleToastKind.harvestCratesFirst,
         SolvilleToastKind.newDay,
       };
+
+  static const Set<SolvilleToastKind> _errorHintToasts = <SolvilleToastKind>{
+    SolvilleToastKind.actionQueueFull,
+    SolvilleToastKind.stallFull,
+    SolvilleToastKind.needCoinsSeedLicense,
+    SolvilleToastKind.needCoinsForUpgrade,
+    SolvilleToastKind.pathBlocked,
+    SolvilleToastKind.needCoinsForSeed,
+    SolvilleToastKind.needCoinsForCompost,
+    SolvilleToastKind.handsFull,
+    SolvilleToastKind.harvestCratesFirst,
+    SolvilleToastKind.needCoinsForFeed,
+    SolvilleToastKind.needCoinsForBuild,
+  };
 
   _HapticKind? _hapticForEvent(SimEventType type) {
     return switch (type) {
@@ -1135,13 +1249,29 @@ class SolvilleController extends ChangeNotifier {
     _HapticKind? bestHaptic;
     for (final event in events) {
       onVisualSimEvent?.call(event);
+      final kind = event.toast?.kind;
+      var eventHaptic = _hapticForEvent(event.type);
+
       if (event.type == SimEventType.harvest && event.amount >= 2) {
         unawaited(_sound.playHarvestCombo(event.amount));
+      } else if (event.type == SimEventType.statusHint) {
+        if (kind == SolvilleToastKind.soldCrate ||
+            kind == SolvilleToastKind.storedInBarn) {
+          unawaited(_sound.playCrateStock());
+          eventHaptic = _HapticKind.light;
+        } else if (kind == SolvilleToastKind.queuedHarvests ||
+            kind == SolvilleToastKind.queuedWatering) {
+          unawaited(_sound.playQueueTick(_state.actionQueue.length));
+        } else if (kind != null && _errorHintToasts.contains(kind)) {
+          unawaited(_sound.playGentleError());
+        } else if (kind == SolvilleToastKind.noHarvestsReady ||
+            kind == SolvilleToastKind.allCropsHydrated) {
+          unawaited(_sound.playUiTap());
+        }
       } else {
         unawaited(_sound.playForEvent(event.type));
       }
 
-      final eventHaptic = _hapticForEvent(event.type);
       if (eventHaptic != null &&
           (bestHaptic == null || eventHaptic.index > bestHaptic.index)) {
         bestHaptic = eventHaptic;
@@ -1171,7 +1301,6 @@ class SolvilleController extends ChangeNotifier {
         onRequestOpenDayStatsModal?.call();
       }
 
-      final kind = event.toast?.kind;
       final suppressToast =
           kind != null && _routineVisualOnlyToasts.contains(kind);
       if (!suppressToast &&

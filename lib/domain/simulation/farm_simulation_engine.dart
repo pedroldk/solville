@@ -309,36 +309,18 @@ class FarmSimulationEngine {
     );
   }
 
-  /// Batch-queues harvests on ripe crops, ready animals, lemon trees & presses.
+  /// Batch-queues harvests on ripe crops, ready animals, lemon trees & presses
+  /// using greedy nearest-neighbor routing from Sol's current position (or the
+  /// last queued target when the queue is non-empty).
   SimulationStepResult queueAllReadyHarvests(GameState state) {
-    var current = state;
-    var added = 0;
-    for (var y = 1; y < current.gridSize; y++) {
-      for (var x = 0; x < current.gridSize; x++) {
-        if (current.actionQueue.length >= 48) break;
-        final pos = GridPos(x, y);
-        final tile = current.tileAt(pos);
-        if (!tile.isReadyToHarvest) continue;
-        final alreadyQueued = current.actionQueue.any((a) => a.target == pos);
-        if (alreadyQueued) continue;
-
-        final kind = tile.droppedCrate != null
-            ? ActionKind.pickupCrate
-            : ActionKind.harvest;
-        current = current.copyWith(
-          actionQueue: <QueuedAction>[
-            ...current.actionQueue,
-            QueuedAction(id: current.nextActionId, target: pos, kind: kind),
-          ],
-          nextActionId: current.nextActionId + 1,
-        );
-        added++;
-      }
-    }
-
-    return SimulationStepResult(
-      state: current,
-      events: added == 0
+    return _enqueueNearestNeighborBatch(
+      state,
+      tileFilter: (tile) => tile.isReadyToHarvest,
+      alreadyQueuedMatch: (action, pos) => action.target == pos,
+      actionKindForTile: (tile) => tile.droppedCrate != null
+          ? ActionKind.pickupCrate
+          : ActionKind.harvest,
+      buildEvents: (added) => added == 0
           ? const <SimEvent>[
               SimEvent(
                 type: SimEventType.statusHint,
@@ -359,39 +341,17 @@ class FarmSimulationEngine {
     );
   }
 
-  /// Batch-queues watering on dry planted garden beds.
+  /// Batch-queues watering on dry planted garden beds using greedy
+  /// nearest-neighbor routing from Sol's current position (or the last queued
+  /// target when the queue is non-empty).
   SimulationStepResult queueAllThirstyPlots(GameState state) {
-    var current = state;
-    var added = 0;
-    for (var y = 1; y < current.gridSize; y++) {
-      for (var x = 0; x < current.gridSize; x++) {
-        if (current.actionQueue.length >= 48) break;
-        final pos = GridPos(x, y);
-        final tile = current.tileAt(pos);
-        if (!tile.isThirstyPlot) continue;
-        final alreadyQueued = current.actionQueue.any(
-          (a) => a.target == pos && a.kind == ActionKind.water,
-        );
-        if (alreadyQueued) continue;
-
-        current = current.copyWith(
-          actionQueue: <QueuedAction>[
-            ...current.actionQueue,
-            QueuedAction(
-              id: current.nextActionId,
-              target: pos,
-              kind: ActionKind.water,
-            ),
-          ],
-          nextActionId: current.nextActionId + 1,
-        );
-        added++;
-      }
-    }
-
-    return SimulationStepResult(
-      state: current,
-      events: added == 0
+    return _enqueueNearestNeighborBatch(
+      state,
+      tileFilter: (tile) => tile.isThirstyPlot,
+      alreadyQueuedMatch: (action, pos) =>
+          action.target == pos && action.kind == ActionKind.water,
+      actionKindForTile: (_) => ActionKind.water,
+      buildEvents: (added) => added == 0
           ? const <SimEvent>[
               SimEvent(
                 type: SimEventType.statusHint,
@@ -410,6 +370,107 @@ class FarmSimulationEngine {
                 ),
               ),
             ],
+    );
+  }
+
+  SimulationStepResult _enqueueNearestNeighborBatch(
+    GameState state, {
+    required bool Function(TileState tile) tileFilter,
+    required bool Function(QueuedAction action, GridPos pos) alreadyQueuedMatch,
+    required ActionKind Function(TileState tile) actionKindForTile,
+    required List<SimEvent> Function(int addedCount) buildEvents,
+  }) {
+    final remainingCapacity = 48 - state.actionQueue.length;
+    if (remainingCapacity <= 0) {
+      return SimulationStepResult(state: state, events: buildEvents(0));
+    }
+
+    final candidates = <GridPos>[];
+    for (var y = 1; y < state.gridSize; y++) {
+      for (var x = 0; x < state.gridSize; x++) {
+        final pos = GridPos(x, y);
+        if (!tileFilter(state.tileAt(pos))) continue;
+        final alreadyQueued = state.actionQueue.any(
+          (a) => alreadyQueuedMatch(a, pos),
+        );
+        if (!alreadyQueued) {
+          candidates.add(pos);
+        }
+      }
+    }
+
+    if (candidates.isEmpty) {
+      return SimulationStepResult(state: state, events: buildEvents(0));
+    }
+
+    final ordered = _orderTargetsNearestNeighbor(state, candidates);
+    final toAddCount = math.min(remainingCapacity, ordered.length);
+    final newActions = <QueuedAction>[];
+    var nextId = state.nextActionId;
+    for (var i = 0; i < toAddCount; i++) {
+      final pos = ordered[i];
+      final tile = state.tileAt(pos);
+      newActions.add(
+        QueuedAction(
+          id: nextId++,
+          target: pos,
+          kind: actionKindForTile(tile),
+        ),
+      );
+    }
+
+    return SimulationStepResult(
+      state: state.copyWith(
+        actionQueue: <QueuedAction>[...state.actionQueue, ...newActions],
+        nextActionId: nextId,
+      ),
+      events: buildEvents(toAddCount),
+    );
+  }
+
+  List<GridPos> _orderTargetsNearestNeighbor(
+    GameState state,
+    List<GridPos> candidates,
+  ) {
+    final remaining = List<GridPos>.from(candidates);
+    final ordered = <GridPos>[];
+    var anchorX = state.actionQueue.isNotEmpty
+        ? state.actionQueue.last.target.x.toDouble()
+        : state.farmer.x;
+    var anchorY = state.actionQueue.isNotEmpty
+        ? state.actionQueue.last.target.y.toDouble()
+        : state.farmer.y;
+
+    while (remaining.isNotEmpty) {
+      var bestIdx = 0;
+      var bestDistSq = double.infinity;
+      for (var i = 0; i < remaining.length; i++) {
+        final p = remaining[i];
+        final dx = p.x - anchorX;
+        final dy = p.y - anchorY;
+        final distSq = dx * dx + dy * dy;
+        if (distSq < bestDistSq) {
+          bestDistSq = distSq;
+          bestIdx = i;
+        }
+      }
+      final chosen = remaining.removeAt(bestIdx);
+      ordered.add(chosen);
+      anchorX = chosen.x.toDouble();
+      anchorY = chosen.y.toDouble();
+    }
+    return ordered;
+  }
+
+  /// Cancels only the most recently queued task cleanly without wiping the queue.
+  GameState undoLastAction(GameState state) {
+    if (state.actionQueue.isEmpty) return state;
+    final remaining = state.actionQueue.sublist(0, state.actionQueue.length - 1);
+    return state.copyWith(
+      actionQueue: remaining,
+      farmer: remaining.isEmpty
+          ? state.farmer.copyWith(activePath: const <GridPos>[])
+          : state.farmer,
     );
   }
 
@@ -1611,7 +1672,7 @@ class FarmSimulationEngine {
             currentGround == GroundType.cobbleLane)
         ? 1.20
         : 1.0;
-    final moveSpeed = 1.25 * state.speedMultiplier * pathSpeedBonus;
+    final moveSpeed = 1.65 * state.speedMultiplier * pathSpeedBonus;
     var stepBudget = moveSpeed * dt;
     var fx = farmer.x;
     var fy = farmer.y;
@@ -1698,10 +1759,27 @@ class FarmSimulationEngine {
       ActionKind.placeBuild => '🔨',
       _ => '☀️',
     };
+    final workDuration = switch (action.kind) {
+      ActionKind.plant ||
+      ActionKind.pickupCrate ||
+      ActionKind.sellAtStall ||
+      ActionKind.storeInBarn => 0.22,
+      ActionKind.water ||
+      ActionKind.harvest ||
+      ActionKind.compost ||
+      ActionKind.tendAnimal => 0.25,
+      ActionKind.dig ||
+      ActionKind.removeStructure ||
+      ActionKind.refillWater ||
+      ActionKind.loadArtisan => 0.28,
+      ActionKind.placeBuild ||
+      ActionKind.claimLandmark ||
+      ActionKind.smart => 0.30,
+    };
     var nextState = state.copyWith(
       actionQueue: remainingQueue,
       farmer: state.farmer.copyWith(
-        workTimer: 0.45,
+        workTimer: workDuration,
         lastActionEmoji: actionEmoji,
       ),
     );
@@ -1923,7 +2001,7 @@ class FarmSimulationEngine {
             coins: nextState.coins + extraCoins,
             lifetimeCoinsEarned: nextState.lifetimeCoinsEarned + extraCoins,
             comboStreak: nextCombo,
-            comboTimer: 7.0,
+            comboTimer: 8.5,
             onboardingStep: nextState.onboardingStep == 0
                 ? 1
                 : nextState.onboardingStep,
@@ -2028,9 +2106,30 @@ class FarmSimulationEngine {
           movedToStall++;
         }
         final updatedBarn = Map<ProductId, int>.from(nextState.barnStock);
+        var movedToBarn = 0;
         while (carried.isNotEmpty) {
           final item = carried.removeAt(0);
           updatedBarn[item] = (updatedBarn[item] ?? 0) + 1;
+          movedToBarn++;
+        }
+        if (movedToStall > 0) {
+          events.add(
+            SimEvent(
+              type: SimEventType.statusHint,
+              tile: pos,
+              amount: movedToStall,
+              toast: const SolvilleToast(SolvilleToastKind.soldCrate),
+            ),
+          );
+        } else if (movedToBarn > 0) {
+          events.add(
+            const SimEvent(
+              type: SimEventType.statusHint,
+              tile: barnPos,
+              message: 'Crates stored safely in the Barn!',
+              toast: SolvilleToast(SolvilleToastKind.storedInBarn),
+            ),
+          );
         }
         return nextState.copyWith(
           farmer: nextState.farmer.copyWith(carriedCrates: carried),

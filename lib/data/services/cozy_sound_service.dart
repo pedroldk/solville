@@ -113,10 +113,30 @@ class CozySoundService with WidgetsBindingObserver {
   static AudioContext get sfxAudioContextForTest => _sfxAudioContext;
 
   // Static process-wide caches so WAV synthesis happens at most once per track/SFX.
+  static const List<double> _pitchVariantFactors = <double>[0.96, 1.0, 1.05];
+  static const Set<SimEventType> _detunedEventTypes = <SimEventType>{
+    SimEventType.dig,
+    SimEventType.plant,
+    SimEventType.water,
+    SimEventType.harvest,
+    SimEventType.coinsEarned,
+  };
+
   static final Map<SimEventType, Uint8List> _cachedSfx =
       <SimEventType, Uint8List>{};
+  static final Map<SimEventType, List<Uint8List>> _cachedSfxVariants =
+      <SimEventType, List<Uint8List>>{};
   static final List<Uint8List> _cachedComboSfx = <Uint8List>[];
+  static final List<Uint8List> _cachedQueueTickSfx = <Uint8List>[];
+  static Uint8List? _cachedUiTapSfx;
+  static Uint8List? _cachedGentleErrorSfx;
+  static Uint8List? _cachedCrateStockSfx;
+  static Uint8List? _cachedModalOpenSfx;
+  static Uint8List? _cachedModalCloseSfx;
   static final Map<BgmTrack, Uint8List> _cachedBgm = <BgmTrack, Uint8List>{};
+
+  final math.Random _variantRng = math.Random();
+  final Map<SimEventType, int> _lastVariantIndex = <SimEventType, int>{};
 
   void initialize() {
     if (!_observerAttached && !_disposed) {
@@ -129,67 +149,86 @@ class CozySoundService with WidgetsBindingObserver {
     _initialized = true;
     if (_cachedSfx.isNotEmpty) return;
 
-    _cachedSfx[SimEventType.dig] = _buildNotesWav(const <_Note>[
-      _Note(185, 0.055, 0.28),
-      _Note(145, 0.065, 0.22),
-    ]);
-    _cachedSfx[SimEventType.plant] = _buildNotesWav(const <_Note>[
-      _Note(440, 0.055, 0.24),
-      _Note(587.33, 0.08, 0.26),
-    ]);
-    _cachedSfx[SimEventType.water] = _buildNotesWav(const <_Note>[
-      _Note(523.25, 0.045, 0.22),
-      _Note(659.25, 0.055, 0.24),
-      _Note(783.99, 0.07, 0.20),
-    ]);
-    _cachedSfx[SimEventType.refill] = _buildNotesWav(const <_Note>[
-      _Note(392.0, 0.05, 0.24),
-      _Note(523.25, 0.06, 0.26),
-      _Note(659.25, 0.07, 0.26),
-      _Note(783.99, 0.09, 0.24),
-    ]);
-    _cachedSfx[SimEventType.compost] = _buildNotesWav(const <_Note>[
-      _Note(493.88, 0.06, 0.24),
-      _Note(739.99, 0.10, 0.25),
-    ]);
-    _cachedSfx[SimEventType.harvest] = _buildNotesWav(const <_Note>[
-      _Note(523.25, 0.06, 0.28),
-      _Note(659.25, 0.11, 0.30),
-    ]);
-    _cachedSfx[SimEventType.goldenHarvest] = _buildNotesWav(const <_Note>[
-      _Note(659.25, 0.06, 0.30),
-      _Note(880.0, 0.07, 0.32),
-      _Note(1046.50, 0.08, 0.32),
-      _Note(1318.51, 0.16, 0.34),
-    ]);
-    _cachedSfx[SimEventType.weedTreasure] = _buildNotesWav(const <_Note>[
-      _Note(783.99, 0.05, 0.26),
-      _Note(987.77, 0.06, 0.28),
-      _Note(1174.66, 0.12, 0.30),
-    ]);
-    _cachedSfx[SimEventType.butterflyBoop] = _buildNotesWav(const <_Note>[
-      _Note(880.0, 0.045, 0.22),
-      _Note(1174.66, 0.09, 0.24),
-    ]);
-    _cachedSfx[SimEventType.kettleRecipeChanged] = _buildNotesWav(const <_Note>[
-      _Note(440.0, 0.05, 0.22),
-      _Note(587.33, 0.06, 0.24),
-    ]);
-    _cachedSfx[SimEventType.coinsEarned] = _buildNotesWav(const <_Note>[
-      _Note(880.0, 0.055, 0.25),
-      _Note(1174.66, 0.12, 0.28),
-    ]);
-    _cachedSfx[SimEventType.shopPurchase] = _buildNotesWav(const <_Note>[
-      _Note(587.33, 0.06, 0.25),
-      _Note(783.99, 0.07, 0.26),
-      _Note(987.77, 0.11, 0.26),
-    ]);
-    _cachedSfx[SimEventType.trophyUnlocked] = _buildNotesWav(const <_Note>[
-      _Note(523.25, 0.08, 0.30),
-      _Note(659.25, 0.08, 0.30),
-      _Note(783.99, 0.09, 0.32),
-      _Note(1046.50, 0.20, 0.34),
-    ]);
+    const baseEventNotes = <SimEventType, List<_Note>>{
+      SimEventType.dig: <_Note>[
+        _Note(185, 0.055, 0.28),
+        _Note(145, 0.065, 0.22),
+      ],
+      SimEventType.plant: <_Note>[
+        _Note(440, 0.055, 0.24),
+        _Note(587.33, 0.08, 0.26),
+      ],
+      SimEventType.water: <_Note>[
+        _Note(523.25, 0.045, 0.22),
+        _Note(659.25, 0.055, 0.24),
+        _Note(783.99, 0.07, 0.20),
+      ],
+      SimEventType.refill: <_Note>[
+        _Note(392.0, 0.05, 0.24),
+        _Note(523.25, 0.06, 0.26),
+        _Note(659.25, 0.07, 0.26),
+        _Note(783.99, 0.09, 0.24),
+      ],
+      SimEventType.compost: <_Note>[
+        _Note(493.88, 0.06, 0.24),
+        _Note(739.99, 0.10, 0.25),
+      ],
+      SimEventType.harvest: <_Note>[
+        _Note(523.25, 0.06, 0.28),
+        _Note(659.25, 0.11, 0.30),
+      ],
+      SimEventType.goldenHarvest: <_Note>[
+        _Note(659.25, 0.06, 0.30),
+        _Note(880.0, 0.07, 0.32),
+        _Note(1046.50, 0.08, 0.32),
+        _Note(1318.51, 0.16, 0.34),
+      ],
+      SimEventType.weedTreasure: <_Note>[
+        _Note(783.99, 0.05, 0.26),
+        _Note(987.77, 0.06, 0.28),
+        _Note(1174.66, 0.12, 0.30),
+      ],
+      SimEventType.butterflyBoop: <_Note>[
+        _Note(880.0, 0.045, 0.22),
+        _Note(1174.66, 0.09, 0.24),
+      ],
+      SimEventType.kettleRecipeChanged: <_Note>[
+        _Note(440.0, 0.05, 0.22),
+        _Note(587.33, 0.06, 0.24),
+      ],
+      SimEventType.coinsEarned: <_Note>[
+        _Note(880.0, 0.055, 0.25),
+        _Note(1174.66, 0.12, 0.28),
+      ],
+      SimEventType.shopPurchase: <_Note>[
+        _Note(587.33, 0.06, 0.25),
+        _Note(783.99, 0.07, 0.26),
+        _Note(987.77, 0.11, 0.26),
+      ],
+      SimEventType.trophyUnlocked: <_Note>[
+        _Note(523.25, 0.08, 0.30),
+        _Note(659.25, 0.08, 0.30),
+        _Note(783.99, 0.09, 0.32),
+        _Note(1046.50, 0.20, 0.34),
+      ],
+    };
+
+    for (final entry in baseEventNotes.entries) {
+      if (_detunedEventTypes.contains(entry.key)) {
+        final variants = <Uint8List>[
+          for (final factor in _pitchVariantFactors)
+            _buildNotesWav(<_Note>[
+              for (final note in entry.value)
+                _Note(note.freqHz * factor, note.durationSec, note.amplitude),
+            ]),
+        ];
+        _cachedSfxVariants[entry.key] = variants;
+        _cachedSfx[entry.key] = variants[1];
+      } else {
+        _cachedSfx[entry.key] = _buildNotesWav(entry.value);
+      }
+    }
+
     _cachedSfx[SimEventType.expressOrderFulfilled] =
         _cachedSfx[SimEventType.trophyUnlocked]!;
     _cachedSfx[SimEventType.landmarkDiscovered] =
@@ -218,6 +257,50 @@ class CozySoundService with WidgetsBindingObserver {
         ]),
       );
     }
+
+    // Crisp cozy UI & tactile SFX
+    _cachedUiTapSfx = _buildNotesWav(const <_Note>[
+      _Note(587.33, 0.042, 0.21),
+    ]);
+
+    const queueTickPitches = <double>[
+      523.25, // C5
+      587.33, // D5
+      698.46, // F5
+      783.99, // G5
+      880.00, // A5
+      1046.50, // C6
+      1174.66, // D6
+      1396.91, // F6
+    ];
+    for (final freq in queueTickPitches) {
+      _cachedQueueTickSfx.add(
+        _buildNotesWav(<_Note>[
+          _Note(freq, 0.042, 0.19),
+        ]),
+      );
+    }
+
+    _cachedGentleErrorSfx = _buildNotesWav(const <_Note>[
+      _Note(220.0, 0.052, 0.23),
+      _Note(164.81, 0.072, 0.21),
+    ]);
+
+    _cachedCrateStockSfx = _buildNotesWav(const <_Note>[
+      _Note(196.0, 0.046, 0.27),
+      _Note(329.63, 0.062, 0.23),
+      _Note(523.25, 0.075, 0.21),
+    ]);
+
+    _cachedModalOpenSfx = _buildNotesWav(const <_Note>[
+      _Note(523.25, 0.052, 0.19),
+      _Note(783.99, 0.105, 0.21),
+    ]);
+
+    _cachedModalCloseSfx = _buildNotesWav(const <_Note>[
+      _Note(783.99, 0.048, 0.18),
+      _Note(523.25, 0.095, 0.17),
+    ]);
   }
 
   @override
@@ -439,6 +522,17 @@ class CozySoundService with WidgetsBindingObserver {
   Future<void> playForEvent(SimEventType type) async {
     if (!sfxEnabled || silentPlatformOutput || _disposed) return;
     initialize();
+    final variants = _cachedSfxVariants[type];
+    if (variants != null && variants.isNotEmpty) {
+      final prev = _lastVariantIndex[type] ?? -1;
+      final idx = variants.length > 1 && prev >= 0
+          ? (prev + 1 + _variantRng.nextInt(variants.length - 1)) %
+                variants.length
+          : _variantRng.nextInt(variants.length);
+      _lastVariantIndex[type] = idx;
+      await _playSfxBytes('sfx_${type.name}_v$idx', variants[idx]);
+      return;
+    }
     final bytes = _cachedSfx[type];
     if (bytes == null) return;
     await _playSfxBytes('sfx_${type.name}', bytes);
@@ -451,6 +545,93 @@ class CozySoundService with WidgetsBindingObserver {
     if (_cachedComboSfx.isEmpty) return;
     final idx = (streak - 1).clamp(0, _cachedComboSfx.length - 1);
     await _playSfxBytes('sfx_combo_$idx', _cachedComboSfx[idx]);
+  }
+
+  /// Warm wooden marimba click for crisp UI taps, tool changes & undo actions.
+  Future<void> playUiTap() async {
+    if (!sfxEnabled || silentPlatformOutput || _disposed) return;
+    initialize();
+    final bytes = _cachedUiTapSfx;
+    if (bytes == null) return;
+    await _playSfxBytes('sfx_ui_tap', bytes);
+  }
+
+  /// Gentle ascending woodblock pip when multi-tapping or sweeping tasks.
+  Future<void> playQueueTick(int queueLength) async {
+    if (!sfxEnabled || silentPlatformOutput || _disposed) return;
+    initialize();
+    if (_cachedQueueTickSfx.isEmpty) return;
+    final idx = (queueLength - 1).clamp(0, _cachedQueueTickSfx.length - 1);
+    await _playSfxBytes('sfx_queue_tick_$idx', _cachedQueueTickSfx[idx]);
+  }
+
+  /// Soft woody double-thud when an action is unaffordable or blocked.
+  Future<void> playGentleError() async {
+    if (!sfxEnabled || silentPlatformOutput || _disposed) return;
+    initialize();
+    final bytes = _cachedGentleErrorSfx;
+    if (bytes == null) return;
+    await _playSfxBytes('sfx_gentle_error', bytes);
+  }
+
+  /// Crisp wooden crate thump when stocking the Market Stall or Barn.
+  Future<void> playCrateStock() async {
+    if (!sfxEnabled || silentPlatformOutput || _disposed) return;
+    initialize();
+    final bytes = _cachedCrateStockSfx;
+    if (bytes == null) return;
+    await _playSfxBytes('sfx_crate_stock', bytes);
+  }
+
+  /// Airy 2-note open/close accent for cozy modals & landmark panels.
+  Future<void> playModalChime({required bool opening}) async {
+    if (!sfxEnabled || silentPlatformOutput || _disposed) return;
+    initialize();
+    final bytes = opening ? _cachedModalOpenSfx : _cachedModalCloseSfx;
+    if (bytes == null) return;
+    await _playSfxBytes(
+      opening ? 'sfx_modal_open' : 'sfx_modal_close',
+      bytes,
+    );
+  }
+
+  @visibleForTesting
+  List<Uint8List> sfxVariantsForTest(SimEventType type) {
+    initialize();
+    return List<Uint8List>.unmodifiable(
+      _cachedSfxVariants[type] ?? const <Uint8List>[],
+    );
+  }
+
+  @visibleForTesting
+  Uint8List uiTapWavForTest() {
+    initialize();
+    return _cachedUiTapSfx!;
+  }
+
+  @visibleForTesting
+  Uint8List queueTickWavForTest(int queueLength) {
+    initialize();
+    final idx = (queueLength - 1).clamp(0, _cachedQueueTickSfx.length - 1);
+    return _cachedQueueTickSfx[idx];
+  }
+
+  @visibleForTesting
+  Uint8List gentleErrorWavForTest() {
+    initialize();
+    return _cachedGentleErrorSfx!;
+  }
+
+  @visibleForTesting
+  Uint8List crateStockWavForTest() {
+    initialize();
+    return _cachedCrateStockSfx!;
+  }
+
+  @visibleForTesting
+  Uint8List modalChimeWavForTest({required bool opening}) {
+    initialize();
+    return (opening ? _cachedModalOpenSfx : _cachedModalCloseSfx)!;
   }
 
   Future<void> _playSfxBytes(String cacheKey, Uint8List bytes) async {
