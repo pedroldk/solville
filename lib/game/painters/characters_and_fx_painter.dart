@@ -19,6 +19,8 @@ enum ParticleShape {
   smoke,
   ring,
   text,
+  tapRipple,
+  coin,
 }
 
 /// Floating particle, arcing droplet/clod, expanding ripple, or text popup
@@ -35,11 +37,12 @@ class FloatingVfx {
     this.drag = 0.0,
     this.angle = 0.0,
     this.angularVelocity = 0.0,
-    this.size = 4.0,
+    double? size,
     this.text,
     this.isRing = false,
     ParticleShape? shape,
   }) : life = maxLife,
+       size = size ?? (text != null ? 14.0 : 4.0),
        shape =
            shape ??
            (isRing
@@ -125,9 +128,14 @@ class CharactersAndFxPainter {
   final Map<int, List<TextStyle?>> _floatingTextStyleCache =
       <int, List<TextStyle?>>{};
 
-  TextStyle _getFloatingTextStyle(Color baseColor, int alphaStep) {
+  TextStyle _getFloatingTextStyle(
+    Color baseColor,
+    int alphaStep, {
+    int fontSize = 14,
+  }) {
+    final key = (baseColor.toARGB32() * 31) ^ fontSize;
     final styles = _floatingTextStyleCache.putIfAbsent(
-      baseColor.toARGB32(),
+      key,
       () => List<TextStyle?>.filled(21, null),
     );
     var cached = styles[alphaStep];
@@ -135,7 +143,7 @@ class CharactersAndFxPainter {
       final qAlpha = alphaStep / 20.0;
       cached = TextStyle(
         color: baseColor.withValues(alpha: qAlpha),
-        fontSize: 14.0,
+        fontSize: fontSize.toDouble(),
         fontWeight: FontWeight.w900,
         shadows: <Shadow>[
           Shadow(
@@ -183,12 +191,24 @@ class CharactersAndFxPainter {
     FarmerState farmer,
     double animTime, {
     double dayProgress = 0.35,
+    double joyTimer = 0.0,
   }) {
     final world = iso.gridToWorld(farmer.x, farmer.y);
     final isMoving = farmer.activePath.isNotEmpty;
-    final bob = isMoving
-        ? math.sin(farmer.walkBobPhase).abs() * 2.8
-        : math.sin(animTime * 2.6) * 0.55;
+    final joyProgress = joyTimer > 0.0
+        ? (1.0 - (joyTimer / 0.42).clamp(0.0, 1.0))
+        : 0.0;
+    final joyHop = joyTimer > 0.0
+        ? math.sin(joyProgress * math.pi) * 6.5 * (1.0 - joyProgress * 0.2)
+        : 0.0;
+    final joyStretch = joyTimer > 0.0
+        ? math.sin(joyProgress * math.pi) * 0.085
+        : 0.0;
+    final bob =
+        (isMoving
+            ? math.sin(farmer.walkBobPhase).abs() * 2.8
+            : math.sin(animTime * 2.6) * 0.55) +
+        joyHop;
     final workTilt = farmer.workTimer > 0
         ? math.sin(farmer.workTimer * 15.0) * 2.5
         : 0.0;
@@ -225,8 +245,8 @@ class CharactersAndFxPainter {
     final idleBreath = (!isMoving && farmer.workTimer <= 0.01)
         ? math.sin(animTime * 2.4) * 0.022
         : 0.0;
-    final sx = 1.0 + workSquash + idleBreath;
-    final sy = 1.0 - workSquash - idleBreath * 0.6;
+    final sx = 1.0 + workSquash + idleBreath - joyStretch * 0.65;
+    final sy = 1.0 - workSquash - idleBreath * 0.6 + joyStretch;
 
     canvas.save();
     canvas.translate(cx, cy);
@@ -857,11 +877,82 @@ class CharactersAndFxPainter {
           if (fx.text == null) break;
           final alphaStep = (t * 20.0).round().clamp(0, 20);
           if (alphaStep <= 0) break;
-          CanvasDrawHelpers.drawCenteredText(
-            canvas,
-            fx.text!,
-            Offset(fx.x, fx.y),
-            _getFloatingTextStyle(fx.color, alphaStep),
+          final fontSize = fx.size.round().clamp(12, 26);
+          final style = _getFloatingTextStyle(
+            fx.color,
+            alphaStep,
+            fontSize: fontSize,
+          );
+          final elapsed = fx.maxLife - fx.life;
+          if (elapsed < 0.14) {
+            final p = (elapsed / 0.14).clamp(0.0, 1.0);
+            final popScale = 0.72 + math.sin(p * math.pi * 0.75) * 0.46;
+            canvas.save();
+            canvas.translate(fx.x, fx.y);
+            canvas.scale(popScale);
+            CanvasDrawHelpers.drawCenteredText(
+              canvas,
+              fx.text!,
+              Offset.zero,
+              style,
+            );
+            canvas.restore();
+          } else {
+            CanvasDrawHelpers.drawCenteredText(
+              canvas,
+              fx.text!,
+              Offset(fx.x, fx.y),
+              style,
+            );
+          }
+        case ParticleShape.tapRipple:
+          final progress = 1.0 - t;
+          final ease = 1.0 - (1.0 - progress) * (1.0 - progress);
+          final hw = fx.size * (0.72 + 0.90 * ease);
+          final hh = hw * 0.5;
+          _shapePath
+            ..reset()
+            ..moveTo(fx.x, fx.y - hh)
+            ..lineTo(fx.x + hw, fx.y)
+            ..lineTo(fx.x, fx.y + hh)
+            ..lineTo(fx.x - hw, fx.y)
+            ..close();
+          _fillPaint.color = fx.color.withValues(alpha: t * 0.16);
+          canvas.drawPath(_shapePath, _fillPaint);
+          _strokePaint
+            ..color = fx.color.withValues(alpha: t * 0.85)
+            ..strokeWidth = 2.4 * t + 0.8;
+          canvas.drawPath(_shapePath, _strokePaint);
+          _strokePaint
+            ..color = const Color(0xFFFFFFFF).withValues(alpha: t * 0.52)
+            ..strokeWidth = 1.3;
+          canvas.drawOval(
+            Rect.fromCenter(
+              center: Offset(fx.x, fx.y),
+              width: hw * 1.15,
+              height: hh * 1.15,
+            ),
+            _strokePaint,
+          );
+        case ParticleShape.coin:
+          final spinWidth = fx.size * 2.0 * (0.35 + 0.65 * math.cos(fx.angle).abs());
+          final coinH = fx.size * 2.0;
+          final coinRect = Rect.fromCenter(
+            center: Offset(fx.x, fx.y),
+            width: spinWidth,
+            height: coinH,
+          );
+          _fillPaint.color = fx.color.withValues(alpha: (0.4 + 0.6 * t).clamp(0.0, 1.0));
+          canvas.drawOval(coinRect, _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFFE65100).withValues(alpha: t * 0.85)
+            ..strokeWidth = 1.2;
+          canvas.drawOval(coinRect, _strokePaint);
+          _fillPaint.color = const Color(0xFFFFFDE7).withValues(alpha: t * 0.88);
+          canvas.drawCircle(
+            Offset(fx.x - spinWidth * 0.18, fx.y - coinH * 0.18),
+            fx.size * 0.28,
+            _fillPaint,
           );
         case ParticleShape.ring:
           final radius = fx.size * (1.85 - t * 0.85);
@@ -1246,13 +1337,180 @@ class CharactersAndFxPainter {
     );
   }
 
+  /// Spawns an instant tactile isometric ripple on a tapped tile.
+  void spawnTapRipple(
+    List<FloatingVfx> pool,
+    GridPos tile, {
+    required bool isValid,
+    bool isEmerald = false,
+  }) {
+    final world = iso.tileCenterToWorld(tile);
+    final primary = isValid
+        ? (isEmerald ? const Color(0xFF43A047) : const Color(0xFFFFCA28))
+        : const Color(0xFFEF5350);
+    pool.add(
+      FloatingVfx(
+        x: world.x,
+        y: world.y,
+        vx: 0,
+        vy: 0,
+        color: primary,
+        maxLife: isValid ? 0.38 : 0.34,
+        size: isValid ? 27.0 : 24.0,
+        shape: ParticleShape.tapRipple,
+      ),
+    );
+    if (isValid) {
+      pool.add(
+        FloatingVfx(
+          x: world.x,
+          y: world.y,
+          vx: 0,
+          vy: 0,
+          color: isEmerald
+              ? const Color(0xFFFFD54F)
+              : const Color(0xFF66BB6A),
+          maxLife: 0.32,
+          size: 16.0,
+          isRing: true,
+        ),
+      );
+    }
+  }
+
+  void _spawnArcingProduceGlints(
+    List<FloatingVfx> pool, {
+    required double startX,
+    required double startY,
+    required Offset target,
+    required int count,
+    required bool golden,
+    required math.Random rng,
+  }) {
+    const arcGravity = 420.0;
+    for (var i = 0; i < count; i++) {
+      final flightT = 0.40 + i * 0.045;
+      final sx = startX + (rng.nextDouble() - 0.5) * 14.0;
+      final sy = startY - rng.nextDouble() * 6.0;
+      final tx = target.dx + (rng.nextDouble() - 0.5) * 8.0;
+      final ty = target.dy + (rng.nextDouble() - 0.5) * 6.0;
+      final vx = (tx - sx) / flightT;
+      final vy = (ty - sy) / flightT - 0.5 * arcGravity * flightT;
+      pool.add(
+        FloatingVfx(
+          x: sx,
+          y: sy,
+          vx: vx,
+          vy: vy,
+          ay: arcGravity,
+          angle: rng.nextDouble() * math.pi,
+          angularVelocity: (rng.nextDouble() - 0.5) * 12.0,
+          color: golden || i.isEven
+              ? const Color(0xFFFFCA28)
+              : const Color(0xFF66BB6A),
+          maxLife: flightT,
+          size: golden ? 4.4 : 3.8,
+          shape: i % 3 == 0 ? ParticleShape.coin : ParticleShape.star4,
+        ),
+      );
+    }
+  }
+
+  void _spawnCelebrationBurst(
+    List<FloatingVfx> pool, {
+    required double cx,
+    required double cy,
+    required int particleCount,
+    required double ringSize,
+    required Color ringColor,
+    required math.Random rng,
+    bool includeCoins = false,
+  }) {
+    pool.add(
+      FloatingVfx(
+        x: cx,
+        y: cy - 4.0,
+        vx: 0,
+        vy: 0,
+        color: ringColor,
+        maxLife: 0.92,
+        size: ringSize,
+        isRing: true,
+      ),
+    );
+    pool.add(
+      FloatingVfx(
+        x: cx,
+        y: cy - 4.0,
+        vx: 0,
+        vy: 0,
+        color: const Color(0xFFFFF9C4),
+        maxLife: 0.68,
+        size: ringSize * 0.62,
+        isRing: true,
+      ),
+    );
+    const palette = <Color>[
+      Color(0xFFFFCA28),
+      Color(0xFFFF80AB),
+      Color(0xFF66BB6A),
+      Color(0xFF4FC3F7),
+      Color(0xFFFFA726),
+    ];
+    for (var i = 0; i < particleCount; i++) {
+      final angle = (i / particleCount) * math.pi * 2.0 + rng.nextDouble() * 0.3;
+      final speed = 42.0 + rng.nextDouble() * 58.0;
+      pool.add(
+        FloatingVfx(
+          x: cx + (rng.nextDouble() - 0.5) * 18.0,
+          y: cy - 16.0 + (rng.nextDouble() - 0.5) * 10.0,
+          vx: math.cos(angle) * speed,
+          vy: math.sin(angle) * speed * 0.55 - 48.0 - rng.nextDouble() * 28.0,
+          ay: 85.0,
+          angle: rng.nextDouble() * math.pi,
+          angularVelocity: (rng.nextDouble() - 0.5) * 9.0,
+          color: palette[i % palette.length],
+          maxLife: 0.85 + rng.nextDouble() * 0.35,
+          size: i.isEven ? 4.8 : 4.2,
+          shape: i.isEven ? ParticleShape.star4 : ParticleShape.petal,
+        ),
+      );
+    }
+    if (includeCoins) {
+      for (var c = 0; c < 4; c++) {
+        pool.add(
+          FloatingVfx(
+            x: cx + (rng.nextDouble() - 0.5) * 14.0,
+            y: cy - 18.0,
+            vx: (rng.nextDouble() - 0.5) * 76.0,
+            vy: -95.0 - rng.nextDouble() * 35.0,
+            ay: 230.0,
+            angle: rng.nextDouble() * math.pi,
+            angularVelocity: (rng.nextDouble() - 0.5) * 14.0,
+            color: const Color(0xFFFFD54F),
+            maxLife: 0.78,
+            size: 4.3,
+            shape: ParticleShape.coin,
+          ),
+        );
+      }
+    }
+  }
+
   void spawnForSimEvent(
     List<FloatingVfx> pool,
     SimEvent event,
-    math.Random rng,
-  ) {
+    math.Random rng, {
+    Offset? farmerWorldPos,
+    Offset? islandCenterWorldPos,
+  }) {
     final pos = event.tile;
-    final world = pos != null ? iso.tileCenterToWorld(pos) : (x: 0.0, y: 120.0);
+    final world = pos != null
+        ? iso.tileCenterToWorld(pos)
+        : (
+            x: farmerWorldPos?.dx ?? 0.0,
+            y: farmerWorldPos?.dy ?? 120.0,
+          );
 
     switch (event.type) {
       case SimEventType.dig:
@@ -1355,7 +1613,7 @@ class CharactersAndFxPainter {
             isRing: true,
           ),
         );
-        for (var i = 0; i < 12; i++) {
+        for (var i = 0; i < 10; i++) {
           pool.add(
             FloatingVfx(
               x: world.x + (rng.nextDouble() - 0.5) * 24,
@@ -1374,16 +1632,43 @@ class CharactersAndFxPainter {
             ),
           );
         }
+        _spawnArcingProduceGlints(
+          pool,
+          startX: world.x,
+          startY: world.y - 12,
+          target: farmerWorldPos != null
+              ? Offset(farmerWorldPos.dx, farmerWorldPos.dy - 18)
+              : Offset(world.x, world.y - 26),
+          count: 4,
+          golden: false,
+          rng: rng,
+        );
         if (event.amount >= 2) {
+          final streak = event.amount;
+          final comboSize = switch (streak) {
+            >= 8 => 23.0,
+            >= 6 => 21.0,
+            >= 4 => 19.0,
+            >= 3 => 17.0,
+            _ => 15.0,
+          };
+          final comboColor = switch (streak) {
+            >= 8 => const Color(0xFFFF3D00),
+            >= 6 => const Color(0xFFFF5722),
+            >= 4 => const Color(0xFFFF7043),
+            >= 3 => const Color(0xFFFF9800),
+            _ => const Color(0xFFFFB300),
+          };
           pool.add(
             FloatingVfx(
               x: world.x,
               y: world.y - 38,
               vx: 0,
-              vy: -30,
-              color: const Color(0xFFFF8F00),
-              maxLife: 1.05,
-              text: '×${event.amount}!',
+              vy: -32 - math.min(streak, 8) * 1.4,
+              color: comboColor,
+              maxLife: 1.05 + math.min(streak, 8) * 0.04,
+              size: comboSize,
+              text: '×$streak!',
             ),
           );
         }
@@ -1400,7 +1685,7 @@ class CharactersAndFxPainter {
             isRing: true,
           ),
         );
-        for (var i = 0; i < 18; i++) {
+        for (var i = 0; i < 16; i++) {
           pool.add(
             FloatingVfx(
               x: world.x + (rng.nextDouble() - 0.5) * 28,
@@ -1419,6 +1704,17 @@ class CharactersAndFxPainter {
             ),
           );
         }
+        _spawnArcingProduceGlints(
+          pool,
+          startX: world.x,
+          startY: world.y - 14,
+          target: farmerWorldPos != null
+              ? Offset(farmerWorldPos.dx, farmerWorldPos.dy - 18)
+              : Offset(world.x, world.y - 28),
+          count: 6,
+          golden: true,
+          rng: rng,
+        );
         pool.add(
           FloatingVfx(
             x: world.x,
@@ -1427,9 +1723,39 @@ class CharactersAndFxPainter {
             vy: -30,
             color: const Color(0xFFFFCA28),
             maxLife: 1.45,
+            size: 16.5,
             text: event.message ?? '✨ 2×!',
           ),
         );
+        if (event.amount >= 2) {
+          final streak = event.amount;
+          final comboSize = switch (streak) {
+            >= 8 => 23.0,
+            >= 6 => 21.0,
+            >= 4 => 19.0,
+            >= 3 => 17.0,
+            _ => 15.0,
+          };
+          final comboColor = switch (streak) {
+            >= 8 => const Color(0xFFFF3D00),
+            >= 6 => const Color(0xFFFF5722),
+            >= 4 => const Color(0xFFFF7043),
+            >= 3 => const Color(0xFFFF9800),
+            _ => const Color(0xFFFFB300),
+          };
+          pool.add(
+            FloatingVfx(
+              x: world.x,
+              y: world.y - 62,
+              vx: 0,
+              vy: -34,
+              color: comboColor,
+              maxLife: 1.20,
+              size: comboSize,
+              text: '×$streak!',
+            ),
+          );
+        }
       case SimEventType.weedTreasure:
       case SimEventType.butterflyBoop:
       case SimEventType.kettleRecipeChanged:
@@ -1499,6 +1825,25 @@ class CharactersAndFxPainter {
             ),
           );
         }
+        if (event.type == SimEventType.expressOrderFulfilled) {
+          for (var c = 0; c < 6; c++) {
+            pool.add(
+              FloatingVfx(
+                x: world.x + (rng.nextDouble() - 0.5) * 16,
+                y: world.y - 26,
+                vx: (rng.nextDouble() - 0.5) * 72,
+                vy: -98 - rng.nextDouble() * 40,
+                ay: 240.0,
+                angle: rng.nextDouble() * math.pi,
+                angularVelocity: (rng.nextDouble() - 0.5) * 14.0,
+                color: const Color(0xFFFFD54F),
+                maxLife: 0.78,
+                size: 4.6,
+                shape: ParticleShape.coin,
+              ),
+            );
+          }
+        }
         if (event.amount > 0) {
           pool.add(
             FloatingVfx(
@@ -1508,13 +1853,31 @@ class CharactersAndFxPainter {
               vy: -30,
               color: const Color(0xFFFFCA28),
               maxLife: 1.45,
+              size: 16.0,
               text: '+${event.amount}☀️',
             ),
           );
         }
       case SimEventType.coinsEarned:
         if (event.amount > 0) {
-          for (var i = 0; i < 7; i++) {
+          for (var i = 0; i < 5; i++) {
+            pool.add(
+              FloatingVfx(
+                x: world.x + (rng.nextDouble() - 0.5) * 14,
+                y: world.y - 26,
+                vx: (rng.nextDouble() - 0.5) * 64,
+                vy: -88 - rng.nextDouble() * 38,
+                ay: 240.0,
+                angle: rng.nextDouble() * math.pi,
+                angularVelocity: (rng.nextDouble() - 0.5) * 14.0,
+                color: const Color(0xFFFFD54F),
+                maxLife: 0.74,
+                size: 4.4,
+                shape: ParticleShape.coin,
+              ),
+            );
+          }
+          for (var i = 0; i < 6; i++) {
             pool.add(
               FloatingVfx(
                 x: world.x + (rng.nextDouble() - 0.5) * 24,
@@ -1538,13 +1901,60 @@ class CharactersAndFxPainter {
               vy: -28,
               color: const Color(0xFFFFD54F),
               maxLife: 1.35,
+              size: 15.0,
               text: '+${event.amount}☀️',
             ),
           );
         }
       case SimEventType.shopPurchase:
+        final origin = farmerWorldPos ?? Offset(world.x, world.y);
+        _spawnCelebrationBurst(
+          pool,
+          cx: origin.dx,
+          cy: origin.dy,
+          particleCount: 14,
+          ringSize: 36.0,
+          ringColor: const Color(0xFFFFCA28),
+          rng: rng,
+        );
       case SimEventType.trophyUnlocked:
+        final origin = farmerWorldPos ?? Offset(world.x, world.y);
+        _spawnCelebrationBurst(
+          pool,
+          cx: origin.dx,
+          cy: origin.dy,
+          particleCount: 20,
+          ringSize: 48.0,
+          ringColor: const Color(0xFFFFD54F),
+          rng: rng,
+          includeCoins: true,
+        );
       case SimEventType.newDay:
+        final centerOrigin =
+            islandCenterWorldPos ?? farmerWorldPos ?? Offset(world.x, world.y);
+        _spawnCelebrationBurst(
+          pool,
+          cx: centerOrigin.dx,
+          cy: centerOrigin.dy,
+          particleCount: 18,
+          ringSize: 78.0,
+          ringColor: const Color(0xFFFFE082),
+          rng: rng,
+        );
+        if (farmerWorldPos != null) {
+          pool.add(
+            FloatingVfx(
+              x: farmerWorldPos.dx,
+              y: farmerWorldPos.dy - 4.0,
+              vx: 0,
+              vy: 0,
+              color: const Color(0xFFFFF59D),
+              maxLife: 0.85,
+              size: 32.0,
+              isRing: true,
+            ),
+          );
+        }
       case SimEventType.statusHint:
         break;
     }

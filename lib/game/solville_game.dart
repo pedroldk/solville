@@ -9,8 +9,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 
 import '../domain/iso/iso_projection.dart';
+import '../domain/models/catalog.dart';
 import '../domain/models/game_state.dart';
 import '../domain/models/grid_pos.dart';
+import '../domain/models/tile_state.dart';
 import '../domain/simulation/farm_simulation_engine.dart';
 import '../ui/view_models/solville_controller.dart';
 import 'components/isometric_diorama_world.dart';
@@ -29,6 +31,7 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   final Set<LogicalKeyboardKey> _heldKeys = <LogicalKeyboardKey>{};
   final Vector2 _scratchScreenVec = Vector2.zero();
   final Vector2 _scratchWorldVec = Vector2.zero();
+  final Vector2 _scratchCamPos = Vector2.zero();
 
   static const double minZoom = 0.28;
   static const double maxZoom = 2.05;
@@ -48,6 +51,11 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   double _dragActiveTimer = 0.0;
   double _elapsedTime = 0.0;
   double _lastDragSampleTime = -1.0;
+
+  static const double _cameraJuiceDuration = 0.28;
+  double _cameraJuiceTimer = 0.0;
+  double _appliedJuiceZoomMult = 1.0;
+  double _appliedJuiceOffsetY = 0.0;
 
   final AtmospherePainter _atmospherePainter = AtmospherePainter();
   bool _dioramaLoaded = false;
@@ -125,9 +133,59 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
     camera.viewfinder.zoom = 0.92;
     centerCameraOnFarm();
 
-    controller.onVisualSimEvent = _diorama.handleSimEvent;
+    controller.onVisualSimEvent = _handleVisualSimEvent;
     controller.onRequestCenterCamera = centerCameraOnFarmer;
     controller.onRequestFocusTile = focusCameraOnTile;
+  }
+
+  void _handleVisualSimEvent(SimEvent event) {
+    _diorama.handleSimEvent(event);
+    final triggerJuice =
+        event.type == SimEventType.goldenHarvest ||
+        event.type == SimEventType.trophyUnlocked ||
+        event.type == SimEventType.questCompleted ||
+        event.type == SimEventType.landmarkDiscovered ||
+        event.type == SimEventType.expressOrderFulfilled ||
+        (event.type == SimEventType.harvest && event.amount >= 4);
+    if (triggerJuice) {
+      _cameraJuiceTimer = _cameraJuiceDuration;
+    }
+  }
+
+  void _stripCameraJuice() {
+    if (_appliedJuiceZoomMult != 1.0) {
+      camera.viewfinder.zoom = camera.viewfinder.zoom / _appliedJuiceZoomMult;
+      _appliedJuiceZoomMult = 1.0;
+    }
+    if (_appliedJuiceOffsetY != 0.0) {
+      final pos = camera.viewfinder.position;
+      _scratchCamPos.setValues(pos.x, pos.y - _appliedJuiceOffsetY);
+      camera.viewfinder.position = _scratchCamPos;
+      _appliedJuiceOffsetY = 0.0;
+    }
+  }
+
+  void _applyCameraJuice(double dt) {
+    if (_cameraJuiceTimer <= 0.0) return;
+    _cameraJuiceTimer = math.max(0.0, _cameraJuiceTimer - dt);
+    if (_cameraJuiceTimer <= 0.0) {
+      _appliedJuiceZoomMult = 1.0;
+      _appliedJuiceOffsetY = 0.0;
+      return;
+    }
+    final p = (1.0 - _cameraJuiceTimer / _cameraJuiceDuration).clamp(0.0, 1.0);
+    final envelope = math.sin(p * math.pi) * math.exp(-3.2 * p);
+    final normalized = (envelope / 0.355).clamp(0.0, 1.0);
+    final nextZoomMult = 1.0 + 0.015 * normalized;
+    final nextOffsetY = -2.2 * math.sin(p * math.pi * 2.0) * (1.0 - p);
+
+    camera.viewfinder.zoom = camera.viewfinder.zoom * nextZoomMult;
+    _appliedJuiceZoomMult = nextZoomMult;
+
+    final pos = camera.viewfinder.position;
+    _scratchCamPos.setValues(pos.x, pos.y + nextOffsetY);
+    camera.viewfinder.position = _scratchCamPos;
+    _appliedJuiceOffsetY = nextOffsetY;
   }
 
   void _clearPanInertia() {
@@ -146,6 +204,7 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   }
 
   void focusCameraOnTile(GridPos pos) {
+    _stripCameraJuice();
     _clearPanInertia();
     _clearZoomAnchor();
     final w = iso.tileCenterToWorld(pos);
@@ -161,6 +220,7 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   }
 
   void centerCameraOnFarm() {
+    _stripCameraJuice();
     _clearPanInertia();
     _clearZoomAnchor();
     final focus = math.min(6.0, (controller.state.gridSize - 1) * 0.45);
@@ -171,6 +231,7 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   }
 
   void centerCameraOnFarmer() {
+    _stripCameraJuice();
     _clearPanInertia();
     _clearZoomAnchor();
     final f = controller.state.farmer;
@@ -190,6 +251,7 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
 
   @override
   void update(double dt) {
+    _stripCameraJuice();
     super.update(dt);
     _elapsedTime += dt;
     if (_dragActiveTimer > 0.0) {
@@ -204,6 +266,7 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
     controller.advanceFrame(dt);
     _updateKeyboardPan(dt);
     _updateSmoothCamera(dt);
+    _applyCameraJuice(dt);
   }
 
   void _updateSmoothCamera(double dt) {
@@ -319,6 +382,110 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
     controller.setHoveredTile(controller.state.inBounds(pos) ? pos : null);
   }
 
+  /// Returns `true` when [localPosition] hovers over an interactive tile,
+  /// landmark, world badge, or daytime butterfly.
+  bool isInteractiveAt(Offset localPosition) {
+    if (!_dioramaLoaded) return false;
+    _scratchScreenVec.setValues(localPosition.dx, localPosition.dy);
+    final worldVec = camera.globalToLocal(
+      _scratchScreenVec,
+      output: _scratchWorldVec,
+    );
+    final wx = worldVec.x;
+    final wy = worldVec.y;
+
+    final state = controller.state;
+    final inspected = controller.inspectedTile;
+    if (inspected != null && state.inBounds(inspected)) {
+      final tile = state.tileAt(inspected);
+      if (tile.canQuickUntill || tile.structure.isRemovable) {
+        final tc = iso.tileCenterToWorld(inspected);
+        final dx = wx - (tc.x + 26.0);
+        final dy = wy - (tc.y - 34.0);
+        if (dx * dx + dy * dy <= 19.0 * 19.0) return true;
+      }
+    }
+
+    final stallCenter = iso.tileCenterToWorld(
+      FarmSimulationEngine.marketStallPos,
+    );
+    final sdx = wx - (stallCenter.x - 26.0);
+    final sdy = wy - (stallCenter.y - 52.0);
+    if (sdx * sdx + sdy * sdy <= 18.0 * 18.0) return true;
+
+    if (state.weather != WeatherType.gentleRain && state.dayProgress <= 0.60) {
+      for (var b = 0; b < 3; b++) {
+        final bPos = CharactersAndFxPainter.butterflyWorldPos(
+          iso,
+          b,
+          _diorama.animTime,
+        );
+        final bdx = wx - bPos.dx;
+        final bdy = wy - bPos.dy;
+        if (bdx * bdx + bdy * bdy <= 20.0 * 20.0) return true;
+      }
+    }
+
+    final pos = iso.worldToTile(wx, wy);
+    if (!state.inBounds(pos)) return false;
+    final tile = state.tileAt(pos);
+    if (pos.y == 0 && tile.structure != StructureType.marketStall) {
+      return false;
+    }
+
+    if (tile.structure == StructureType.farmhouse ||
+        tile.structure == StructureType.well ||
+        tile.structure == StructureType.barn ||
+        tile.structure == StructureType.marketStall ||
+        tile.landmark != LandmarkKind.none) {
+      return true;
+    }
+    if (tile.isReadyToHarvest || tile.droppedCrate != null) {
+      return true;
+    }
+
+    switch (state.activeTool) {
+      case ToolMode.dig:
+        return tile.structure == StructureType.none &&
+            (tile.ground == GroundType.weeds ||
+                tile.ground == GroundType.grass ||
+                tile.crop != null ||
+                tile.ground == GroundType.stonePath);
+      case ToolMode.seed:
+        return tile.structure == StructureType.none && tile.crop == null;
+      case ToolMode.water:
+        return tile.ground == GroundType.soil;
+      case ToolMode.compost:
+        return tile.ground == GroundType.soil && !tile.fertilized;
+      case ToolMode.build:
+        return (tile.ground == GroundType.grass ||
+                tile.ground == GroundType.stonePath) &&
+            tile.structure == StructureType.none &&
+            tile.crop == null &&
+            tile.droppedCrate == null;
+      case ToolMode.remove:
+        return tile.canUntillOrRemove;
+      case ToolMode.smart:
+        if (tile.structure == StructureType.artisanPress) return true;
+        if (tile.animal != null) {
+          return tile.animal!.readyCrates > 0 ||
+              (tile.animal!.type != AnimalType.bee &&
+                  tile.animal!.feedLevel < 0.80);
+        }
+        if (tile.structure != StructureType.none &&
+            tile.structure != StructureType.flowerArch) {
+          return false;
+        }
+        if (tile.crop != null) {
+          return tile.crop!.isRipe || tile.moisture < 0.85;
+        }
+        return tile.ground == GroundType.weeds ||
+            tile.ground == GroundType.grass ||
+            tile.ground == GroundType.soil ||
+            tile.ground == GroundType.stonePath;
+    }
+  }
+
   void handlePrimaryTap(Offset localPosition) {
     _scratchScreenVec.setValues(localPosition.dx, localPosition.dy);
     final worldVec = camera.globalToLocal(
@@ -337,8 +504,12 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
         final dx = wx - (tc.x + 26.0);
         final dy = wy - (tc.y - 34.0);
         if (dx * dx + dy * dy <= 19.0 * 19.0) {
+          final prevNextId = controller.state.nextActionId;
           controller.untillTile(inspected);
           controller.clearInspectedTile();
+          if (controller.state.nextActionId > prevNextId) {
+            _diorama.spawnTapRipple(inspected, isValid: true, isEmerald: true);
+          }
           return;
         }
       }
@@ -351,6 +522,10 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
     final sdx = wx - (stallCenter.x - 26.0);
     final sdy = wy - (stallCenter.y - 52.0);
     if (sdx * sdx + sdy * sdy <= 18.0 * 18.0) {
+      _diorama.spawnTapRipple(
+        FarmSimulationEngine.marketStallPos,
+        isValid: true,
+      );
       controller.openMarketModal();
       return;
     }
@@ -378,7 +553,46 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
 
     final pos = iso.worldToTile(wx, wy);
     if (controller.state.inBounds(pos)) {
+      final prevState = controller.state;
+      final prevNextActionId = prevState.nextActionId;
+      final prevQueueLen = prevState.actionQueue.length;
+      final prevTile = prevState.tileAt(pos);
+
       controller.handleTileTap(pos);
+
+      final nextState = controller.state;
+      final nextTile = nextState.tileAt(pos);
+      final actionQueued =
+          nextState.nextActionId > prevNextActionId ||
+          nextState.actionQueue.length > prevQueueLen;
+      final buildingOrRecipeInteracted =
+          prevTile.structure == StructureType.farmhouse ||
+          prevTile.structure == StructureType.marketStall ||
+          prevTile.structure == StructureType.barn ||
+          nextTile.kettleRecipe != prevTile.kettleRecipe;
+      final isSunPassPrompt =
+          prevTile.structure.requiresSunPass &&
+          !controller.isSunPassActive &&
+          !prevTile.isReadyToHarvest &&
+          prevState.activeTool != ToolMode.remove;
+
+      if (actionQueued) {
+        final addedKind = nextState.actionQueue.isNotEmpty
+            ? nextState.actionQueue.last.kind
+            : null;
+        final useEmerald =
+            addedKind == ActionKind.plant ||
+            addedKind == ActionKind.dig ||
+            addedKind == ActionKind.water ||
+            addedKind == ActionKind.compost ||
+            addedKind == ActionKind.placeBuild ||
+            addedKind == ActionKind.removeStructure;
+        _diorama.spawnTapRipple(pos, isValid: true, isEmerald: useEmerald);
+      } else if (buildingOrRecipeInteracted || isSunPassPrompt) {
+        _diorama.spawnTapRipple(pos, isValid: true);
+      } else {
+        _diorama.spawnTapRipple(pos, isValid: false);
+      }
     }
   }
 
@@ -390,6 +604,7 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   }
 
   void handleScaleStart() {
+    _stripCameraJuice();
     _pinchBaseZoom = camera.viewfinder.zoom;
     _clearPanInertia();
     controller.resetPaintDrag();
@@ -401,12 +616,17 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
     required Offset focalPointDelta,
     required double scale,
   }) {
+    _stripCameraJuice();
     // Shift + Drag on PC or Sweep toggle on touch sweeps across tiles!
     if ((HardwareKeyboard.instance.isShiftPressed ||
             controller.paintSweepMode) &&
         (scale - 1.0).abs() < 0.01) {
       final pos = screenOffsetToTile(localFocalPoint);
+      final prevNextActionId = controller.state.nextActionId;
       controller.handlePaintDragTile(pos);
+      if (controller.state.nextActionId > prevNextActionId) {
+        _diorama.spawnTapRipple(pos, isValid: true, isEmerald: true);
+      }
       return;
     }
 
@@ -459,6 +679,7 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   }
 
   void handleMouseScroll(double scrollDeltaY, {Offset? focalPoint}) {
+    _stripCameraJuice();
     controller.notifyUserGestureForAudio();
     _clearPanInertia();
     _cameraTargetX = null;
@@ -484,6 +705,7 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
   }
 
   void adjustZoom(double factor) {
+    _stripCameraJuice();
     _clearZoomAnchor();
     final base = _zoomTarget ?? camera.viewfinder.zoom;
     _zoomTarget = (base * factor).clamp(minZoom, maxZoom);
@@ -502,7 +724,8 @@ class SolvilleGame extends FlameGame with KeyboardEvents {
       x = clamped.x;
       y = clamped.y;
     }
-    camera.viewfinder.position = Vector2(x, y);
+    _scratchCamPos.setValues(x, y);
+    camera.viewfinder.position = _scratchCamPos;
   }
 
   @override

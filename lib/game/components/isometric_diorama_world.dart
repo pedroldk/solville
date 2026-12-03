@@ -61,10 +61,27 @@ class IsometricDioramaWorldComponent extends Component
   final Paint _ghostBorderPaint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.8;
+  final Path _ghostTilePath = Path();
+  final Paint _ghostTileFillPaint = Paint();
+  final Paint _ghostTileStrokePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.8
+    ..strokeJoin = StrokeJoin.round;
+  final Paint _ghostPillShadowPaint = Paint()..color = const Color(0x33261412);
+  final Paint _ghostPillFillPaint = Paint();
+  final Paint _ghostPillBorderPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.4;
+  final Paint _sweepAuraPaint = Paint();
+  final Paint _sweepAuraStrokePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeJoin = StrokeJoin.round;
+  Shader? _sweepAuraShader;
 
   List<GridPos> _cachedGridPos = const <GridPos>[];
   int _cachedGridSize = -1;
   double _stepDustCooldown = 0.0;
+  double _farmerJoyTimer = 0.0;
 
   Picture? _staticTerrainPicture;
   int _staticTerrainGridSize = -1;
@@ -132,8 +149,39 @@ class IsometricDioramaWorldComponent extends Component
     super.onRemove();
   }
 
+  void spawnTapRipple(
+    GridPos pos, {
+    required bool isValid,
+    bool isEmerald = false,
+  }) {
+    _fxPainter.spawnTapRipple(
+      _vfx,
+      pos,
+      isValid: isValid,
+      isEmerald: isEmerald,
+    );
+  }
+
   void handleSimEvent(SimEvent event) {
-    _fxPainter.spawnForSimEvent(_vfx, event, _rng);
+    final state = controller.state;
+    final farmerWorld = iso.gridToWorld(state.farmer.x, state.farmer.y);
+    final mid = (state.gridSize - 1) * 0.5;
+    final centerWorld = iso.gridToWorld(mid, mid);
+    _fxPainter.spawnForSimEvent(
+      _vfx,
+      event,
+      _rng,
+      farmerWorldPos: Offset(farmerWorld.x, farmerWorld.y),
+      islandCenterWorldPos: Offset(centerWorld.x, centerWorld.y),
+    );
+    if (event.type == SimEventType.harvest ||
+        event.type == SimEventType.goldenHarvest ||
+        event.type == SimEventType.landmarkDiscovered ||
+        event.type == SimEventType.questCompleted ||
+        event.type == SimEventType.trophyUnlocked ||
+        event.type == SimEventType.weedTreasure) {
+      _farmerJoyTimer = 0.42;
+    }
     if (event.tile != null &&
         (event.type == SimEventType.dig ||
             event.type == SimEventType.plant ||
@@ -240,6 +288,10 @@ class IsometricDioramaWorldComponent extends Component
       }
     }
 
+    if (_farmerJoyTimer > 0.0) {
+      _farmerJoyTimer = math.max(0.0, _farmerJoyTimer - dt);
+    }
+
     // Update particle physics (gravity, drag, spin)
     for (var i = _vfx.length - 1; i >= 0; i--) {
       final p = _vfx[i];
@@ -253,8 +305,8 @@ class IsometricDioramaWorldComponent extends Component
         p.angle += p.angularVelocity * dt;
       }
     }
-    if (_vfx.length > 100) {
-      _vfx.removeRange(0, _vfx.length - 100);
+    if (_vfx.length > 140) {
+      _vfx.removeRange(0, _vfx.length - 140);
     }
   }
 
@@ -350,10 +402,9 @@ class IsometricDioramaWorldComponent extends Component
     final sumStart = math.max(0, (minVisY / halfTileH).floor());
     final sumEnd = math.min(maxSum, (maxVisY / halfTileH).ceil());
     final inspected = controller.inspectedTile;
-    final hoverValid =
-        hovered != null && state.inBounds(hovered)
-            ? _isPlacementValid(state, state.tileAt(hovered))
-            : true;
+    final hoverValid = hovered != null && state.inBounds(hovered)
+        ? _isPlacementValid(state, hovered, state.tileAt(hovered))
+        : true;
 
     // Pass 1.1: Dynamic terrain overlays (oasis water/caustics, cliff
     // waterfall, soil/foliage glints, popping tiles, sprinkler & hover rings)
@@ -558,11 +609,15 @@ class IsometricDioramaWorldComponent extends Component
       _drawContextualGuidanceCue(canvas, state);
     }
 
-    // Pass 3.5: Ghost placement preview on hovered tile in Seed / Build mode
-    if (hovered != null &&
-        (state.activeTool == ToolMode.seed ||
-            state.activeTool == ToolMode.build)) {
-      _drawGhostPreview(canvas, state, hovered);
+    // Pass 3.5: Sweep brush aura & Ghost placement preview on hovered tile
+    if (hovered != null && state.inBounds(hovered)) {
+      if (controller.paintSweepMode) {
+        _drawSweepBrushAura(canvas, hovered);
+      }
+      if (state.activeTool == ToolMode.seed ||
+          state.activeTool == ToolMode.build) {
+        _drawGhostPreview(canvas, state, hovered);
+      }
     }
 
     // Pass 4: Butterflies / blossom petals / twilight fireflies / rain & VFX
@@ -640,6 +695,7 @@ class IsometricDioramaWorldComponent extends Component
             state.farmer,
             _animTime,
             dayProgress: state.dayProgress,
+            joyTimer: _farmerJoyTimer,
           );
         }
       } else {
@@ -803,55 +859,183 @@ class IsometricDioramaWorldComponent extends Component
   }
 
   static const TextStyle _ghostEmojiStyle = TextStyle(fontSize: 18);
+  static const TextStyle _ghostCostTextStyle = TextStyle(
+    color: Color(0xFFFFFFFF),
+    fontSize: 10.5,
+    fontWeight: FontWeight.w900,
+  );
 
-  bool _isPlacementValid(GameState state, TileState tile) {
+  ({String? emoji, int cost, bool affordable, bool tileValid}) _placementInfo(
+    GameState state,
+    GridPos pos,
+    TileState tile,
+  ) {
     switch (state.activeTool) {
       case ToolMode.seed:
         final crop = SolvilleCatalog.crops[state.selectedSeed];
         final isFreeTrial =
             !state.unlockedSeeds.contains(state.selectedSeed) &&
             (state.trialSeeds[state.selectedSeed] ?? 0) > 0;
-        return tile.crop == null &&
+        final cost = isFreeTrial ? 0 : (crop?.seedCost ?? 0);
+        final affordable = crop == null || isFreeTrial || state.coins >= cost;
+        final tileValid =
+            pos.y > 0 &&
+            tile.crop == null &&
             tile.structure == StructureType.none &&
-            tile.landmark == LandmarkKind.none &&
-            (crop == null || isFreeTrial || state.coins >= crop.seedCost);
+            tile.landmark == LandmarkKind.none;
+        return (
+          emoji: crop?.emoji,
+          cost: cost,
+          affordable: affordable,
+          tileValid: tileValid,
+        );
       case ToolMode.build:
         final def = SolvilleCatalog.buildItems[state.selectedBuildItem];
-        return (tile.ground == GroundType.grass ||
+        final cost = def?.cost ?? 0;
+        final affordable = def == null || state.coins >= cost;
+        final tileValid =
+            pos.y > 0 &&
+            (tile.ground == GroundType.grass ||
                 tile.ground == GroundType.stonePath) &&
             tile.structure == StructureType.none &&
             tile.landmark == LandmarkKind.none &&
-            tile.crop == null &&
-            (def == null || state.coins >= def.cost);
+            tile.crop == null;
+        return (
+          emoji: def?.emoji,
+          cost: cost,
+          affordable: affordable,
+          tileValid: tileValid,
+        );
       default:
-        return true;
+        return (emoji: null, cost: 0, affordable: true, tileValid: true);
     }
+  }
+
+  bool _isPlacementValid(GameState state, GridPos pos, TileState tile) {
+    final info = _placementInfo(state, pos, tile);
+    return info.tileValid && info.affordable;
+  }
+
+  void _drawSweepBrushAura(Canvas canvas, GridPos hovered) {
+    final center = iso.tileCenterToWorld(hovered);
+    final pulse = 0.65 + 0.35 * math.sin(_animTime * 5.2);
+    final hw = iso.tileWidth * 0.5 * (1.12 + 0.04 * pulse);
+    final hh = iso.tileHeight * 0.5 * (1.12 + 0.04 * pulse);
+
+    _sweepAuraShader ??= Gradient.radial(
+      Offset.zero,
+      54.0,
+      const <Color>[
+        Color(0x5066BB6A),
+        Color(0x28FFD54F),
+        Color(0x00FFD54F),
+      ],
+      const <double>[0.0, 0.55, 1.0],
+    );
+
+    canvas.save();
+    canvas.translate(center.x, center.y);
+    _sweepAuraPaint.shader = _sweepAuraShader;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: iso.tileWidth * 1.28,
+        height: iso.tileHeight * 1.48,
+      ),
+      _sweepAuraPaint,
+    );
+    _sweepAuraPaint.shader = null;
+    canvas.restore();
+
+    _ghostTilePath
+      ..reset()
+      ..moveTo(center.x, center.y - hh)
+      ..lineTo(center.x + hw, center.y)
+      ..lineTo(center.x, center.y + hh)
+      ..lineTo(center.x - hw, center.y)
+      ..close();
+
+    _sweepAuraStrokePaint
+      ..color = Color.fromRGBO(102, 187, 106, 0.32 * pulse)
+      ..strokeWidth = 6.0;
+    canvas.drawPath(_ghostTilePath, _sweepAuraStrokePaint);
+
+    _sweepAuraStrokePaint
+      ..color = Color.fromRGBO(255, 224, 130, 0.88 * pulse)
+      ..strokeWidth = 2.2;
+    canvas.drawPath(_ghostTilePath, _sweepAuraStrokePaint);
   }
 
   void _drawGhostPreview(Canvas canvas, GameState state, GridPos hovered) {
     final tile = state.tileAt(hovered);
-    final valid = _isPlacementValid(state, tile);
-    final emoji = state.activeTool == ToolMode.seed
-        ? SolvilleCatalog.crops[state.selectedSeed]?.emoji
-        : SolvilleCatalog.buildItems[state.selectedBuildItem]?.emoji;
+    final info = _placementInfo(state, hovered, tile);
+    final emoji = info.emoji;
     if (emoji == null) return;
 
+    final affordable = info.affordable;
+    final valid = info.tileValid && affordable;
+    final cost = info.cost;
     final center = iso.tileCenterToWorld(hovered);
+    final hw = iso.tileWidth * 0.5;
+    final hh = iso.tileHeight * 0.5;
+
+    // Subtle isometric tile validity tint
+    _ghostTilePath
+      ..reset()
+      ..moveTo(center.x, center.y - hh)
+      ..lineTo(center.x + hw, center.y)
+      ..lineTo(center.x, center.y + hh)
+      ..lineTo(center.x - hw, center.y)
+      ..close();
+    _ghostTileFillPaint.color = valid
+        ? const Color(0x3643A047)
+        : const Color(0x36E53935);
+    canvas.drawPath(_ghostTilePath, _ghostTileFillPaint);
+    _ghostTileStrokePaint.color = valid
+        ? const Color(0xB866BB6A)
+        : const Color(0xB8EF5350);
+    canvas.drawPath(_ghostTilePath, _ghostTileStrokePaint);
+
+    // Ghost icon badge
     final bob = math.sin(_animTime * 2.8) * 2.0;
-    final badgeCenter = Offset(center.x, center.y - 18.0 + bob);
+    final badgeCenter = Offset(center.x, center.y - 16.0 + bob);
     _ghostBadgePaint.color = valid
-        ? const Color(0xDCFFFDF6)
-        : const Color(0xDCFFCDD2);
+        ? const Color(0xEAFFFDF6)
+        : const Color(0xEAFFEBEE);
     _ghostBorderPaint.color = valid
-        ? const Color(0xFFFFB300)
+        ? const Color(0xFF43A047)
         : const Color(0xFFE53935);
-    canvas.drawCircle(badgeCenter, 14.5, _ghostBadgePaint);
-    canvas.drawCircle(badgeCenter, 14.5, _ghostBorderPaint);
+    canvas.drawCircle(badgeCenter, 14.0, _ghostBadgePaint);
+    canvas.drawCircle(badgeCenter, 14.0, _ghostBorderPaint);
     CanvasDrawHelpers.drawCenteredText(
       canvas,
       emoji,
       badgeCenter,
       _ghostEmojiStyle,
+    );
+
+    // Crisp affordability cost pill (6☀️, 45☀️)
+    final costLabel = '$cost☀️';
+    final pillW = (costLabel.length * 7.2 + 14.0).clamp(36.0, 72.0);
+    final pillCenter = Offset(center.x, badgeCenter.dy - 21.5);
+    final pillRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: pillCenter, width: pillW, height: 18.0),
+      const Radius.circular(9.0),
+    );
+    canvas.drawRRect(pillRect.shift(const Offset(0, 1.5)), _ghostPillShadowPaint);
+    _ghostPillFillPaint.color = affordable
+        ? const Color(0xF22E7D32)
+        : const Color(0xF2E53935);
+    _ghostPillBorderPaint.color = affordable
+        ? const Color(0xFFA5D6A7)
+        : const Color(0xFFFFCDD2);
+    canvas.drawRRect(pillRect, _ghostPillFillPaint);
+    canvas.drawRRect(pillRect, _ghostPillBorderPaint);
+    CanvasDrawHelpers.drawCenteredText(
+      canvas,
+      costLabel,
+      pillCenter,
+      _ghostCostTextStyle,
     );
   }
 }
