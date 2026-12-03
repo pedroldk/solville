@@ -75,6 +75,7 @@ class HelpAndControlsModal extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isMobile = MediaQuery.sizeOf(context).shortestSide < 600;
+    final hPad = isMobile ? 14.0 : 18.0;
     final keycaps =
         (isMobile ? l10n.helpTouchControls : l10n.helpPcControls).split('  •  ');
     final steps = <(SolvilleIconKind, String)>[
@@ -95,7 +96,7 @@ class HelpAndControlsModal extends StatelessWidget {
       maxHeight: 540,
       shrinkWrap: true,
       footer: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+        padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 14),
         child: Wrap(
           spacing: 10,
           runSpacing: 8,
@@ -133,13 +134,13 @@ class HelpAndControlsModal extends StatelessWidget {
       ),
       child: ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+        padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 14),
         children: <Widget>[
           // Visual 4-step farm loop diagram
           SolvilleMenuCard(
             color: const Color(0xFFFFF8E1),
             radius: 16,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 Widget buildStepCard(int idx) {
@@ -154,7 +155,8 @@ class HelpAndControlsModal extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         SolvilleIconMedallion(
-                          size: 30,
+                          size: 32,
+                          highlighted: true,
                           child: SolvilleIcon(kind: steps[idx].$1, size: 17),
                         ),
                         const SizedBox(height: 4),
@@ -224,12 +226,14 @@ class HelpAndControlsModal extends StatelessWidget {
             emoji: '🍯',
             text: l10n.helpTipKettle,
             backgroundColor: const Color(0xFFE8F5E9),
+            borderColor: const Color(0x6643A047),
           ),
           const SizedBox(height: 8),
           _TipBanner(
             emoji: '🎪',
             text: l10n.helpTipMarket,
             backgroundColor: const Color(0xFFE1F5FE),
+            borderColor: const Color(0x660288D1),
           ),
           const SizedBox(height: 12),
 
@@ -315,7 +319,7 @@ class _FieldGuideExpanderState extends State<_FieldGuideExpander> {
     return SolvilleMenuCard(
       color: SolvilleTheme.warmCream,
       radius: 14,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -324,7 +328,10 @@ class _FieldGuideExpanderState extends State<_FieldGuideExpander> {
             onTap: () => setState(() => _expanded = !_expanded),
             child: Row(
               children: <Widget>[
-                const Text('📖', style: TextStyle(fontSize: 16)),
+                const SolvilleIconMedallion(
+                  size: 28,
+                  child: Text('📖', style: TextStyle(fontSize: 15)),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -338,6 +345,19 @@ class _FieldGuideExpanderState extends State<_FieldGuideExpander> {
                     ),
                   ),
                 ),
+                const SizedBox(width: 6),
+                SolvilleBadge(
+                  label: '${sections.length}',
+                  color: SolvilleTheme.parchment,
+                  borderColor: const Color(0x55795548),
+                  fontSize: 10.5,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  borderRadius: 7,
+                ),
+                const SizedBox(width: 4),
                 Icon(
                   _expanded
                       ? Icons.expand_less_rounded
@@ -350,7 +370,7 @@ class _FieldGuideExpanderState extends State<_FieldGuideExpander> {
           if (_expanded) ...<Widget>[
             const Divider(height: 14),
             for (var i = 0; i < sections.length; i++) ...<Widget>[
-              if (i > 0) const SizedBox(height: 8),
+              if (i > 0) const SizedBox(height: 9),
               Text(
                 sections[i].$1,
                 style: const TextStyle(
@@ -382,16 +402,19 @@ class _TipBanner extends StatelessWidget {
     required this.emoji,
     required this.text,
     required this.backgroundColor,
+    required this.borderColor,
   });
 
   final String emoji;
   final String text;
   final Color backgroundColor;
+  final Color borderColor;
 
   @override
   Widget build(BuildContext context) {
     return SolvilleMenuCard(
       color: backgroundColor,
+      borderColor: borderColor,
       radius: 13,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       child: Row(

@@ -34,26 +34,35 @@ class SolvilleDialogShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final screenSize = MediaQuery.sizeOf(context);
     final isCompact = screenSize.shortestSide < 600;
+    final isCompactLandscape =
+        screenSize.height < 440 && screenSize.width > screenSize.height;
     final safeMaxHeight = math.min(
       maxHeight,
-      math.max(240.0, screenSize.height - (isCompact ? 16 : 32)),
+      math.max(
+        240.0,
+        screenSize.height - (isCompactLandscape ? 12 : (isCompact ? 16 : 32)),
+      ),
     );
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: EdgeInsets.symmetric(
         horizontal: isCompact ? 10 : 16,
-        vertical: isCompact ? 8 : 16,
+        vertical: isCompactLandscape ? 6 : (isCompact ? 8 : 16),
       ),
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 195),
         curve: Curves.easeOutBack,
         builder: (context, t, dialogChild) {
           final opacity = t.clamp(0.0, 1.0);
-          final scale = 0.93 + 0.07 * t;
+          final scale = 0.94 + 0.06 * t;
+          final dy = (1.0 - t) * 7.0;
           return Opacity(
             opacity: opacity,
-            child: Transform.scale(scale: scale, child: dialogChild),
+            child: Transform.translate(
+              offset: Offset(0, dy),
+              child: Transform.scale(scale: scale, child: dialogChild),
+            ),
           );
         },
         child: ConstrainedBox(
@@ -62,18 +71,22 @@ class SolvilleDialogShell extends StatelessWidget {
             maxHeight: safeMaxHeight,
           ),
           child: Container(
-            padding: EdgeInsets.all(isCompact ? 3.5 : 5.0),
+            padding: EdgeInsets.all(
+              isCompactLandscape ? 3.0 : (isCompact ? 3.5 : 5.0),
+            ),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
+                stops: <double>[0.0, 0.14, 0.65, 1.0],
                 colors: <Color>[
+                  Color(0xFFB37B52),
                   Color(0xFF9C6846),
                   Color(0xFF7A4E32),
                   Color(0xFF5E3922),
                 ],
               ),
-              borderRadius: BorderRadius.circular(26),
+              borderRadius: BorderRadius.circular(isCompactLandscape ? 22 : 26),
               border: Border.all(color: SolvilleTheme.cedarDark, width: 2.0),
               boxShadow: const <BoxShadow>[
                 BoxShadow(
@@ -95,13 +108,27 @@ class SolvilleDialogShell extends StatelessWidget {
                   gradient: const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: <Color>[Color(0xFAFFFDF8), Color(0xF5FFF4DE)],
+                    stops: <double>[0.0, 0.06, 1.0],
+                    colors: <Color>[
+                      Color(0xFFFFFFFF),
+                      Color(0xFAFFFDF8),
+                      Color(0xF5FFF4DE),
+                    ],
                   ),
-                  borderRadius: BorderRadius.circular(21),
+                  borderRadius: BorderRadius.circular(
+                    isCompactLandscape ? 19 : 21,
+                  ),
                   border: Border.all(
                     color: const Color(0xFFD7B46A),
-                    width: 1.5,
+                    width: 1.6,
                   ),
+                  boxShadow: const <BoxShadow>[
+                    BoxShadow(
+                      color: Color(0x33FFE082),
+                      blurRadius: 6,
+                      spreadRadius: -1,
+                    ),
+                  ],
                 ),
                 child: Material(
                   type: MaterialType.transparency,
@@ -110,35 +137,41 @@ class SolvilleDialogShell extends StatelessWidget {
                         shrinkWrap ? MainAxisSize.min : MainAxisSize.max,
                     children: <Widget>[
                       Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
+                            stops: <double>[0.0, 0.25, 1.0],
                             colors: <Color>[
-                              Color(0xFFFFF5D9),
+                              Color(0xFFFFF8E6),
+                              Color(0xFFFFF4D6),
                               Color(0xFFFFFDF6),
                             ],
                           ),
                           borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(19),
+                            top: Radius.circular(isCompactLandscape ? 17 : 19),
                           ),
                         ),
                         padding: EdgeInsets.fromLTRB(
                           isCompact ? 12 : 18,
-                          isCompact ? 9 : 12,
+                          isCompactLandscape ? 6 : (isCompact ? 9 : 12),
                           isCompact ? 10 : 12,
-                          8,
+                          isCompactLandscape ? 6 : 8,
                         ),
                         child: Row(
                           children: <Widget>[
                             SolvilleIconMedallion(
-                              size: isCompact ? 36 : 40,
+                              size: isCompactLandscape
+                                  ? 32
+                                  : (isCompact ? 36 : 40),
                               highlighted: true,
                               child:
                                   leadingIcon ??
                                   Text(
                                     emoji,
-                                    style: const TextStyle(fontSize: 21),
+                                    style: TextStyle(
+                                      fontSize: isCompactLandscape ? 18 : 21,
+                                    ),
                                   ),
                             ),
                             const SizedBox(width: 10),
@@ -151,8 +184,11 @@ class SolvilleDialogShell extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: SolvilleTheme.timberDark,
-                                    fontSize: isCompact ? 17 : 19,
+                                    fontSize: isCompactLandscape
+                                        ? 16
+                                        : (isCompact ? 17 : 19),
                                     fontWeight: FontWeight.w900,
+                                    height: 1.15,
                                   ),
                                 ),
                               ),
@@ -165,9 +201,15 @@ class SolvilleDialogShell extends StatelessWidget {
                             SolvilleIconButton(
                               tone: SolvilleButtonTone.coral,
                               icon: Icons.close_rounded,
-                              borderRadius: isCompact ? 17 : 19,
-                              size: isCompact ? 34 : 38,
-                              iconSize: isCompact ? 17 : 19,
+                              borderRadius: isCompactLandscape
+                                  ? 16
+                                  : (isCompact ? 17 : 19),
+                              size: isCompactLandscape
+                                  ? 32
+                                  : (isCompact ? 34 : 38),
+                              iconSize: isCompactLandscape
+                                  ? 16
+                                  : (isCompact ? 17 : 19),
                               tooltip: MaterialLocalizations.of(
                                 context,
                               ).closeButtonTooltip,
@@ -176,22 +218,42 @@ class SolvilleDialogShell extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Container(height: 1.2, color: const Color(0x78FFD54F)),
-                      Container(height: 1.2, color: const Color(0x366D4C41)),
+                      Container(
+                        height: 1.2,
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: <Color>[
+                              Color(0x22FFD54F),
+                              Color(0xBBFFD54F),
+                              Color(0x22FFD54F),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Container(height: 1.3, color: const Color(0x3D6D4C41)),
                       if (shrinkWrap)
                         Flexible(child: child)
                       else
                         Expanded(child: child),
                       if (footer != null)
                         Container(
-                          decoration: const BoxDecoration(
-                            color: Color(0xAAFFF5DC),
-                            borderRadius: BorderRadius.vertical(
-                              bottom: Radius.circular(19),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: <Color>[
+                                Color(0xCCFFF6DF),
+                                Color(0xEEFFEFC8),
+                              ],
                             ),
-                            border: Border(
+                            borderRadius: BorderRadius.vertical(
+                              bottom: Radius.circular(
+                                isCompactLandscape ? 17 : 19,
+                              ),
+                            ),
+                            border: const Border(
                               top: BorderSide(
-                                color: Color(0x2E795548),
+                                color: Color(0x33795548),
                                 width: 1.2,
                               ),
                             ),
@@ -216,14 +278,14 @@ class _StorybookCornerFiligreePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final bracket = Paint()
-      ..color = const Color(0x99FFE082)
+      ..color = const Color(0xAAFFE082)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
 
     const r = 18.0;
     const inset = 5.0;
-    // Top-left & bottom-left subtle golden filigree corner arcs
+    // Four golden filigree corner arcs
     canvas.drawArc(
       const Rect.fromLTWH(inset, inset, r * 2, r * 2),
       3.14159,

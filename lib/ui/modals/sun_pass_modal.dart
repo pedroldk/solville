@@ -27,6 +27,8 @@ class SunPassModal extends StatelessWidget {
         final ent = controller.entitlements;
         final isActive = controller.isSunPassActive;
         final busy = controller.isMonetizationBusy;
+        final isCompact = MediaQuery.sizeOf(context).shortestSide < 600;
+        final hPad = isCompact ? 14.0 : 18.0;
 
         return SolvilleDialogShell(
           emoji: '☀️',
@@ -47,7 +49,7 @@ class SunPassModal extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           ),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -57,12 +59,10 @@ class SunPassModal extends StatelessWidget {
                 const SizedBox(height: 12),
 
                 // What's Included visual perk grid
-                Container(
+                SolvilleMenuCard(
+                  color: SolvilleTheme.warmCream,
+                  radius: 16,
                   padding: const EdgeInsets.all(12),
-                  decoration: SolvilleTheme.cardDecoration(
-                    color: SolvilleTheme.warmCream,
-                    radius: 14,
-                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
@@ -71,43 +71,47 @@ class SunPassModal extends StatelessWidget {
                         style: const TextStyle(
                           color: SolvilleTheme.timberDark,
                           fontWeight: FontWeight.w900,
-                          fontSize: 13.5,
+                          fontSize: 13.8,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 9),
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final twoCol = constraints.maxWidth >= 320;
                           final tileW = twoCol
                               ? (constraints.maxWidth - 8) / 2
                               : constraints.maxWidth;
-                          final perks = <(String, String, Color)>[
+                          final perks = <(String, String, Color, Color)>[
                             (
                               '🌽 🪻 🎃',
                               l10n.sunPassPerkCrops,
                               const Color(0xFFFFF8E1),
+                              const Color(0x78E65100),
                             ),
                             (
                               '🍋 🍯 🐝 🐄',
                               l10n.sunPassPerkArtisan,
                               const Color(0xFFE8F5E9),
+                              const Color(0x6643A047),
                             ),
                             (
                               '🏝️ 35×35',
                               l10n.sunPassPerkIsle,
                               const Color(0xFFE1F5FE),
+                              const Color(0x660288D1),
                             ),
                             (
                               '💚 ♾️',
                               l10n.sunPassPerkCozy,
                               const Color(0xFFFCE4EC),
+                              const Color(0x66AD1457),
                             ),
                           ];
                           return Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             children: <Widget>[
-                              for (final (icons, label, bg) in perks)
+                              for (final (icons, label, bg, borderCol) in perks)
                                 Container(
                                   width: tileW,
                                   padding: const EdgeInsets.symmetric(
@@ -116,9 +120,10 @@ class SunPassModal extends StatelessWidget {
                                   ),
                                   decoration: BoxDecoration(
                                     color: bg,
-                                    borderRadius: BorderRadius.circular(10),
+                                    borderRadius: BorderRadius.circular(11),
                                     border: Border.all(
-                                      color: const Color(0x33795548),
+                                      color: borderCol,
+                                      width: 1.2,
                                     ),
                                   ),
                                   child: Column(
@@ -146,7 +151,7 @@ class SunPassModal extends StatelessWidget {
                                             ),
                                         ],
                                       ),
-                                      const SizedBox(height: 2),
+                                      const SizedBox(height: 3),
                                       Text(
                                         label,
                                         style: const TextStyle(
@@ -166,7 +171,7 @@ class SunPassModal extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
 
                 // One-Time Full Game Unlock
                 _OfferCard(
@@ -195,9 +200,9 @@ class SunPassModal extends StatelessWidget {
                         : l10n.sunPassBuyOnceBtn,
                     onPressed: (!busy && !ent.isPermanentSupporter)
                         ? () => _runWithParentalGate(
-                              context,
-                              controller.purchaseLifetimePass,
-                            )
+                            context,
+                            controller.purchaseLifetimePass,
+                          )
                         : null,
                   ),
                 ),
@@ -225,9 +230,9 @@ class SunPassModal extends StatelessWidget {
                     onPressed: busy
                         ? null
                         : () => _runWithParentalGate(
-                              context,
-                              controller.restorePurchases,
-                            ),
+                            context,
+                            controller.restorePurchases,
+                          ),
                   ),
                 ),
               ],
@@ -375,11 +380,12 @@ class _StatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final isSupporter = entitlements.isPermanentSupporter;
     final String headline;
     final String subtext;
     final Color bgColor;
 
-    if (entitlements.isPermanentSupporter) {
+    if (isSupporter) {
       headline = l10n.sunPassStatusLifetimeHeadline;
       subtext = l10n.sunPassStatusLifetimeSubtext;
       bgColor = const Color(0xFFFFF3C4);
@@ -391,26 +397,46 @@ class _StatusBanner extends StatelessWidget {
 
     return SolvilleMenuCard(
       color: bgColor,
-      highlighted: entitlements.isPermanentSupporter,
+      highlighted: isSupporter,
       radius: 15,
       padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          Text(
-            headline,
-            style: const TextStyle(
-              color: SolvilleTheme.timberDark,
-              fontWeight: FontWeight.w900,
-              fontSize: 14.5,
+          SolvilleIconMedallion(
+            size: 40,
+            highlighted: isSupporter,
+            backgroundColor: isSupporter
+                ? const Color(0xFFFFE082)
+                : SolvilleTheme.warmCream,
+            child: Text(
+              isSupporter ? '👑' : '🌱',
+              style: const TextStyle(fontSize: 21),
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            subtext,
-            style: const TextStyle(
-              color: SolvilleTheme.timberDark,
-              fontSize: 12.5,
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  headline,
+                  style: const TextStyle(
+                    color: SolvilleTheme.timberDark,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14.5,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtext,
+                  style: TextStyle(
+                    color: SolvilleTheme.timberDark.withValues(alpha: 0.85),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.2,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

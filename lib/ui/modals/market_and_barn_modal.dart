@@ -44,6 +44,11 @@ class MarketAndBarnModal extends StatelessWidget {
               req?.product == id;
         }).toList();
 
+        final expressBarnCount = express != null
+            ? (state.barnStock[express.product] ?? 0)
+            : 0;
+        final reqBarnCount = req != null ? (state.barnStock[req.product] ?? 0) : 0;
+
         return SolvilleDialogShell(
           emoji: '🏪',
           leadingIcon: const SolvilleIcon(
@@ -61,7 +66,7 @@ class MarketAndBarnModal extends StatelessWidget {
                 )
               : null,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             children: <Widget>[
               if (express != null)
                 SolvilleMenuCard(
@@ -147,6 +152,24 @@ class MarketAndBarnModal extends StatelessWidget {
                               ),
                             ),
                           ),
+                          if (!express.isCompleted &&
+                              expressBarnCount > 0 &&
+                              !stallFull) ...<Widget>[
+                            const SizedBox(width: 8),
+                            SolvilleButton(
+                              tone: SolvilleButtonTone.emerald,
+                              compact: true,
+                              fontSize: 11.5,
+                              borderRadius: 10,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              label: '+1 🏪',
+                              onPressed: () =>
+                                  controller.stockStallFromBarn(express.product),
+                            ),
+                          ],
                         ],
                       ),
                     ],
@@ -245,23 +268,45 @@ class MarketAndBarnModal extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          minHeight: 7,
-                          value: req.requiredCount > 0
-                              ? (req.deliveredCount / req.requiredCount).clamp(
-                                  0.0,
-                                  1.0,
-                                )
-                              : 1.0,
-                          backgroundColor: const Color(0x22795548),
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            req.isCompleted
-                                ? const Color(0xFF43A047)
-                                : SolvilleTheme.sunGold,
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: LinearProgressIndicator(
+                                minHeight: 7,
+                                value: req.requiredCount > 0
+                                    ? (req.deliveredCount / req.requiredCount)
+                                          .clamp(0.0, 1.0)
+                                    : 1.0,
+                                backgroundColor: const Color(0x22795548),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  req.isCompleted
+                                      ? const Color(0xFF43A047)
+                                      : SolvilleTheme.sunGold,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          if (!req.isCompleted &&
+                              reqBarnCount > 0 &&
+                              !stallFull) ...<Widget>[
+                            const SizedBox(width: 8),
+                            SolvilleButton(
+                              tone: SolvilleButtonTone.emerald,
+                              compact: true,
+                              fontSize: 11.5,
+                              borderRadius: 10,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              label: '+1 🏪',
+                              onPressed: () =>
+                                  controller.stockStallFromBarn(req.product),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),
@@ -364,7 +409,7 @@ class MarketAndBarnModal extends StatelessWidget {
                 },
               ),
               Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 2),
+                padding: const EdgeInsets.only(top: 4, bottom: 6),
                 child: Text(
                   l10n.marketStallFlowHint,
                   style: TextStyle(
@@ -374,42 +419,19 @@ class MarketAndBarnModal extends StatelessWidget {
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 10),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: <Widget>[
-                    for (var i = 0; i < MarketState.maxStallSlots; i++)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
-                        ),
-                        decoration: i < market.stallCrates.length
-                            ? SolvilleTheme.cardDecoration(
-                                color: SolvilleTheme.warmCream,
-                                borderColor: SolvilleTheme.cedarOuter,
-                                radius: 10,
-                              )
-                            : SolvilleTheme.recessedSlotDecoration(radius: 10),
-                        child: Text(
-                          i < market.stallCrates.length
-                              ? '${SolvilleCatalog.productEmoji(market.stallCrates[i])} ${market.unitPriceFor(market.stallCrates[i], charmBonus: state.charmBonus)}☀️'
-                              : '📦',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: i < market.stallCrates.length
-                                ? SolvilleTheme.timberDark
-                                : Colors.black26,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+
+              // Visual 8-Slot Market Stall Display Strip
+              _StallDisplayStrip(
+                stallCrates: market.stallCrates,
+                market: market,
+                charmBonus: state.charmBonus,
+                expressProduct: express?.product,
+                dailyProduct: (req != null && !req.isCompleted)
+                    ? req.product
+                    : null,
               ),
 
+              const SizedBox(height: 10),
               const Divider(),
               Text(
                 l10n.marketTodayPricesHeading,
@@ -471,23 +493,39 @@ class MarketAndBarnModal extends StatelessWidget {
     required bool isDailyTarget,
     required bool isExpressTarget,
   }) {
+    final isBoom = trend == MarketTrend.boom;
+    final isHigh = trend == MarketTrend.high;
+    final hasRequest = isDailyTarget || isExpressTarget;
+
     final badgeColor = switch (trend) {
-      MarketTrend.boom => const Color(0xFFFFCDD2),
-      MarketTrend.high => const Color(0xFFFFF9C4),
+      MarketTrend.boom => const Color(0xFFFFD54F),
+      MarketTrend.high => const Color(0xFFFFF3C4),
       MarketTrend.steady => const Color(0xFFEEEEEE),
       MarketTrend.surplus => const Color(0xFFE1F5FE),
     };
-    final isBoom = trend == MarketTrend.boom;
-    final hasRequest = isDailyTarget || isExpressTarget;
+    final badgeBorder = switch (trend) {
+      MarketTrend.boom => const Color(0xFFE65100),
+      MarketTrend.high => const Color(0x88E65100),
+      MarketTrend.steady => const Color(0x44795548),
+      MarketTrend.surplus => const Color(0x660288D1),
+    };
+    final badgeText = switch (trend) {
+      MarketTrend.boom => const Color(0xFFBF360C),
+      MarketTrend.high => const Color(0xFF8C3B00),
+      MarketTrend.steady => SolvilleTheme.timberDark,
+      MarketTrend.surplus => const Color(0xFF01579B),
+    };
 
     return SolvilleMenuCard(
       radius: 15,
       highlighted: isBoom || hasRequest,
       color: isBoom
-          ? const Color(0xFFFFF8E1)
-          : (hasRequest ? const Color(0xFFFFFBF0) : SolvilleTheme.parchment),
+          ? const Color(0xFFFFF2CF)
+          : (hasRequest
+                ? const Color(0xFFFFFBF0)
+                : (isHigh ? const Color(0xFFFFFDF4) : SolvilleTheme.parchment)),
       borderColor: isBoom
-          ? null
+          ? const Color(0xFFE65100)
           : (barnCount > 0 ? const Color(0x9943A047) : null),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Row(
@@ -496,6 +534,9 @@ class MarketAndBarnModal extends StatelessWidget {
             size: 38,
             radius: 11,
             highlighted: isBoom || hasRequest,
+            backgroundColor: isBoom
+                ? const Color(0xFFFFE082)
+                : SolvilleTheme.warmCream,
             child: Text(
               SolvilleCatalog.productEmoji(id),
               style: const TextStyle(fontSize: 20),
@@ -532,7 +573,7 @@ class MarketAndBarnModal extends StatelessWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 Wrap(
                   spacing: 5,
                   runSpacing: 3,
@@ -540,7 +581,8 @@ class MarketAndBarnModal extends StatelessWidget {
                     SolvilleBadge(
                       label: l10n.marketTrendLabel(trend),
                       color: badgeColor,
-                      borderColor: const Color(0x44795548),
+                      borderColor: badgeBorder,
+                      textColor: badgeText,
                       fontSize: 11,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
@@ -571,12 +613,25 @@ class MarketAndBarnModal extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: <Widget>[
-              Text(
-                '$price☀️',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14,
-                  color: SolvilleTheme.timberDark,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: isBoom
+                    ? SolvilleTheme.goldAccentDecoration(radius: 9)
+                    : SolvilleTheme.recessedSlotDecoration(
+                        radius: 9,
+                        color: isHigh
+                            ? const Color(0xFFFFF8E1)
+                            : const Color(0xFFF3E6CA),
+                      ),
+                child: Text(
+                  '$price☀️',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                    color: isBoom
+                        ? const Color(0xFF5D2000)
+                        : SolvilleTheme.timberDark,
+                  ),
                 ),
               ),
               if (barnCount > 0) ...<Widget>[
@@ -599,6 +654,159 @@ class MarketAndBarnModal extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Visual 8-slot wooden display counter showing live stocked crates vs empty slots.
+class _StallDisplayStrip extends StatelessWidget {
+  const _StallDisplayStrip({
+    required this.stallCrates,
+    required this.market,
+    required this.charmBonus,
+    this.expressProduct,
+    this.dailyProduct,
+  });
+
+  final List<ProductId> stallCrates;
+  final MarketState market;
+  final double charmBonus;
+  final ProductId? expressProduct;
+  final ProductId? dailyProduct;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFFF3E2C1), Color(0xFFE7CFA4)],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: SolvilleTheme.cedarOuter, width: 1.5),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x334B2D1C),
+            offset: Offset(0, 2),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          // Cozy striped stall awning ribbon
+          SizedBox(
+            height: 6,
+            child: Row(
+              children: <Widget>[
+                for (var s = 0; s < 12; s++)
+                  Expanded(
+                    child: Container(
+                      color: s.isEven
+                          ? const Color(0xFFD84315)
+                          : const Color(0xFFFFF8E1),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (var i = 0; i < MarketState.maxStallSlots; i++)
+                  _buildSlot(i),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSlot(int index) {
+    if (index < stallCrates.length) {
+      final product = stallCrates[index];
+      final trend = market.trendFor(product);
+      final isBoom = trend == MarketTrend.boom;
+      final isOrderTarget =
+          product == expressProduct || product == dailyProduct;
+      final price = market.unitPriceFor(product, charmBonus: charmBonus);
+
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: isBoom
+                ? const <Color>[Color(0xFFFFF8E1), Color(0xFFFFE082)]
+                : const <Color>[Color(0xFFFFFDF7), Color(0xFFFFF2D4)],
+          ),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isBoom
+                ? const Color(0xFFE65100)
+                : (isOrderTarget
+                      ? const Color(0xFF43A047)
+                      : SolvilleTheme.cedarOuter),
+            width: (isBoom || isOrderTarget) ? 1.7 : 1.3,
+          ),
+          boxShadow: const <BoxShadow>[
+            BoxShadow(
+              color: Color(0x334B2D1C),
+              offset: Offset(0, 1.5),
+              blurRadius: 0,
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              SolvilleCatalog.productEmoji(product),
+              style: const TextStyle(fontSize: 15),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              '$price☀️',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+                color: SolvilleTheme.timberDark,
+              ),
+            ),
+            if (isBoom)
+              const Padding(
+                padding: EdgeInsets.only(left: 2),
+                child: Text('🔥', style: TextStyle(fontSize: 10.5)),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      width: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      decoration: SolvilleTheme.recessedSlotDecoration(
+        radius: 10,
+        color: const Color(0xFFDFC9A1),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        '· ${index + 1} ·',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          color: SolvilleTheme.timberDark.withValues(alpha: 0.38),
+        ),
       ),
     );
   }

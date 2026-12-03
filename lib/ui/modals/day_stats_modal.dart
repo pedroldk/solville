@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../domain/models/catalog.dart';
+import '../../domain/models/market_state.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/solville_l10n_extensions.dart';
 import '../theme/solville_theme.dart';
@@ -11,7 +13,7 @@ import '../widgets/solville_dialog_shell.dart';
 import '../widgets/solville_icons.dart';
 
 /// Playful, kid-friendly End-of-Day Stats modal showing the new Day number,
-/// current piggy-bank Sols, harvest totals, and a funny farm award.
+/// current piggy-bank Sols, harvest totals, funny farm award, and today's Market Boom forecast.
 class DayStatsModal extends StatelessWidget {
   const DayStatsModal({super.key, required this.controller});
 
@@ -31,6 +33,11 @@ class DayStatsModal extends StatelessWidget {
             controller.lastDayCratesHarvested * 2 +
             controller.lastDayWeedsCleared +
             completedDay;
+        final boomProducts = ProductId.values
+            .where((id) => state.market.trendFor(id) == MarketTrend.boom)
+            .toList();
+        final dailyReq = state.market.dailyRequest;
+        final hasDailyReq = dailyReq != null && !dailyReq.isCompleted;
 
         return SolvilleDialogShell(
           emoji: '🌅',
@@ -40,7 +47,7 @@ class DayStatsModal extends StatelessWidget {
           ),
           title: l10n.dayStatsTitle(state.day),
           maxWidth: 460,
-          maxHeight: 540,
+          maxHeight: 560,
           shrinkWrap: true,
           footer: Padding(
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
@@ -84,16 +91,49 @@ class DayStatsModal extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: SolvilleTheme.cardDecoration(
-                  color: const Color(0xFFFFF3C4),
-                  radius: 16,
-                  highlighted: true,
-                ),
+              // Celebratory sunrise shimmer award banner
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0.0, end: 1.0),
+                duration: const Duration(milliseconds: 195),
+                curve: Curves.easeOutCubic,
+                builder: (context, t, child) {
+                  final shimmerCenter = -1.2 + 2.4 * t;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment(shimmerCenter - 0.6, -0.4),
+                        end: Alignment(shimmerCenter + 0.6, 0.6),
+                        colors: const <Color>[
+                          Color(0xFFFFF3C4),
+                          Color(0xFFFFFBE6),
+                          Color(0xFFFFE57F),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: const Color(0xFFE65100),
+                        width: 1.8,
+                      ),
+                      boxShadow: const <BoxShadow>[
+                        BoxShadow(
+                          color: Color(0xFFC47B00),
+                          offset: Offset(0, 2.5),
+                          blurRadius: 0,
+                        ),
+                        BoxShadow(
+                          color: Color(0x40FFB300),
+                          offset: Offset(0, 4),
+                          blurRadius: 5,
+                        ),
+                      ],
+                    ),
+                    child: child,
+                  );
+                },
                 child: Column(
                   children: <Widget>[
                     Text(
@@ -134,6 +174,7 @@ class DayStatsModal extends StatelessWidget {
                       controller.lastDayCoinsEarned,
                     ),
                     backgroundColor: const Color(0xFFFFF8E1),
+                    popDelayFactor: 0.0,
                   );
                   final harvestTile = _DayStatTile(
                     emoji: '🧺',
@@ -145,6 +186,7 @@ class DayStatsModal extends StatelessWidget {
                     value: '${state.totalCratesHarvested}',
                     badgeText: '+${controller.lastDayCratesHarvested}',
                     backgroundColor: const Color(0xFFE8F5E9),
+                    popDelayFactor: 0.15,
                   );
 
                   if (twoCol) {
@@ -169,6 +211,54 @@ class DayStatsModal extends StatelessWidget {
                   );
                 },
               ),
+              if (boomProducts.isNotEmpty || hasDailyReq) ...<Widget>[
+                const SizedBox(height: 10),
+                SolvilleMenuCard(
+                  color: const Color(0xFFFFF3E0),
+                  borderColor: const Color(0xFFE65100),
+                  highlighted: true,
+                  radius: 14,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 5,
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      if (boomProducts.isNotEmpty)
+                        SolvilleBadge(
+                          label:
+                              '${boomProducts.map(SolvilleCatalog.productEmoji).join(' ')} ${l10n.marketTrendLabel(MarketTrend.boom)}',
+                          color: const Color(0xFFFFD54F),
+                          borderColor: const Color(0xFFE65100),
+                          textColor: const Color(0xFFBF360C),
+                          fontSize: 11.5,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          borderRadius: 9,
+                        ),
+                      if (hasDailyReq)
+                        SolvilleBadge(
+                          label:
+                              '💌 ${SolvilleCatalog.productEmoji(dailyReq.product)} ×${dailyReq.requiredCount} (+${dailyReq.bonusReward}☀️)',
+                          color: const Color(0xFFFFF8E1),
+                          borderColor: const Color(0x78795548),
+                          fontSize: 11.5,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          borderRadius: 9,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -205,6 +295,7 @@ class _DayStatTile extends StatelessWidget {
     required this.badgeText,
     required this.backgroundColor,
     this.leading,
+    this.popDelayFactor = 0.0,
   });
 
   final String emoji;
@@ -213,53 +304,73 @@ class _DayStatTile extends StatelessWidget {
   final String value;
   final String badgeText;
   final Color backgroundColor;
+  final double popDelayFactor;
 
   @override
   Widget build(BuildContext context) {
-    return SolvilleMenuCard(
-      color: backgroundColor,
-      radius: 16,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          SolvilleIconMedallion(
-            size: 38,
-            highlighted: true,
-            backgroundColor: Color.lerp(backgroundColor, Colors.white, 0.5)!,
-            child: leading ?? Text(emoji, style: const TextStyle(fontSize: 20)),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: SolvilleTheme.timberDark.withValues(alpha: 0.8),
-              fontWeight: FontWeight.w800,
-              fontSize: 11.5,
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 190),
+      curve: Curves.easeOutBack,
+      builder: (context, rawT, child) {
+        final localT = popDelayFactor <= 0.0
+            ? rawT
+            : ((rawT - popDelayFactor) / (1.0 - popDelayFactor)).clamp(
+                0.0,
+                1.2,
+              );
+        final scale = 0.90 + 0.10 * localT;
+        return Opacity(
+          opacity: localT.clamp(0.0, 1.0),
+          child: Transform.scale(scale: scale, child: child),
+        );
+      },
+      child: SolvilleMenuCard(
+        color: backgroundColor,
+        radius: 16,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            SolvilleIconMedallion(
+              size: 38,
+              highlighted: true,
+              backgroundColor: Color.lerp(backgroundColor, Colors.white, 0.5)!,
+              child:
+                  leading ?? Text(emoji, style: const TextStyle(fontSize: 20)),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: SolvilleTheme.timberDark,
-              fontWeight: FontWeight.w900,
-              fontSize: 18,
+            const SizedBox(height: 5),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: SolvilleTheme.timberDark.withValues(alpha: 0.8),
+                fontWeight: FontWeight.w800,
+                fontSize: 11.5,
+              ),
             ),
-          ),
-          const SizedBox(height: 5),
-          SolvilleBadge(
-            label: badgeText,
-            color: SolvilleTheme.parchment,
-            borderColor: const Color(0x55795548),
-            fontSize: 11,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              value,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: SolvilleTheme.timberDark,
+                fontWeight: FontWeight.w900,
+                fontSize: 18,
+              ),
+            ),
+            const SizedBox(height: 5),
+            SolvilleBadge(
+              label: badgeText,
+              color: SolvilleTheme.parchment,
+              borderColor: const Color(0x55795548),
+              fontSize: 11,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            ),
+          ],
+        ),
       ),
     );
   }

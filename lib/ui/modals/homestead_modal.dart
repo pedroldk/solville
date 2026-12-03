@@ -25,6 +25,7 @@ class HomesteadAndAudioModal extends StatelessWidget {
         final isMobile = MediaQuery.sizeOf(context).shortestSide < 600;
         final state = controller.state;
         final pctVol = (controller.bgmVolume * 100).round();
+        final hPad = isMobile ? 14.0 : 18.0;
 
         return SolvilleDialogShell(
           emoji: '🏡',
@@ -38,12 +39,12 @@ class HomesteadAndAudioModal extends StatelessWidget {
           shrinkWrap: true,
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+            padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 16),
             children: <Widget>[
               // 1. Soothing Background Soundscape Card
               SolvilleMenuCard(
                 color: SolvilleTheme.warmCream,
-                radius: 18,
+                radius: 16,
                 padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,13 +52,14 @@ class HomesteadAndAudioModal extends StatelessWidget {
                     Row(
                       children: <Widget>[
                         const SolvilleIconMedallion(
-                          size: 32,
+                          size: 34,
+                          highlighted: true,
                           child: SolvilleIcon(
                             kind: SolvilleIconKind.musicLullaby,
                             size: 18,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 9),
                         Expanded(
                           child: Text(
                             l10n.homesteadSoundscapeHeading,
@@ -73,9 +75,10 @@ class HomesteadAndAudioModal extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       l10n.adaptiveSoundscapeSubtitle(isMobile: isMobile),
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.black87,
+                      style: TextStyle(
+                        fontSize: 12.2,
+                        fontWeight: FontWeight.w600,
+                        color: SolvilleTheme.timberDark.withValues(alpha: 0.8),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -93,99 +96,128 @@ class HomesteadAndAudioModal extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: <Widget>[
-                        Icon(
-                          controller.bgmTrack == BgmTrack.off || pctVol == 0
-                              ? Icons.volume_off_rounded
-                              : Icons.music_note_rounded,
-                          size: 18,
-                          color: SolvilleTheme.timberDark,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            l10n.homesteadAmbienceVolume,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: SolvilleTheme.timberDark,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+                      decoration: SolvilleTheme.recessedSlotDecoration(
+                        radius: 12,
+                        color: const Color(0xFFF5E9D0),
+                      ),
+                      child: Column(
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Icon(
+                                controller.bgmTrack == BgmTrack.off ||
+                                        pctVol == 0
+                                    ? Icons.volume_off_rounded
+                                    : Icons.music_note_rounded,
+                                size: 18,
+                                color: SolvilleTheme.timberDark,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  l10n.homesteadAmbienceVolume,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: SolvilleTheme.timberDark,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              SolvilleBadge(
+                                label: '$pctVol%',
+                                color: SolvilleTheme.parchment,
+                                fontSize: 12,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                borderRadius: 9,
+                              ),
+                            ],
+                          ),
+                          SliderTheme(
+                            data: Theme.of(context).sliderTheme.copyWith(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                            ),
+                            child: Slider(
+                              value: controller.bgmVolume,
+                              min: 0.0,
+                              max: 1.0,
+                              activeColor: controller.bgmTrack == BgmTrack.off
+                                  ? SolvilleTheme.timberBorder
+                                  : SolvilleTheme.terracotta,
+                              onChanged: controller.setBgmVolume,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        SolvilleBadge(
-                          label: '$pctVol%',
-                          color: SolvilleTheme.parchment,
-                          fontSize: 12,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
+                          SwitchListTile.adaptive(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            activeTrackColor: SolvilleTheme.meadowGreen,
+                            title: Text(
+                              l10n.homesteadSfxTitle,
+                              style: const TextStyle(
+                                color: SolvilleTheme.timberDark,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                            subtitle: Text(
+                              l10n.homesteadSfxSubtitle,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: SolvilleTheme.timberDark.withValues(
+                                  alpha: 0.76,
+                                ),
+                              ),
+                            ),
+                            value: controller.sfxEnabled,
+                            onChanged: (_) => controller.toggleSfx(),
                           ),
-                          borderRadius: 9,
-                        ),
-                      ],
-                    ),
-                    SliderTheme(
-                      data: Theme.of(context).sliderTheme.copyWith(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        ],
                       ),
-                      child: Slider(
-                        value: controller.bgmVolume,
-                        min: 0.0,
-                        max: 1.0,
-                        activeColor: controller.bgmTrack == BgmTrack.off
-                            ? SolvilleTheme.timberBorder
-                            : SolvilleTheme.terracotta,
-                        onChanged: controller.setBgmVolume,
-                      ),
-                    ),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      activeTrackColor: SolvilleTheme.meadowGreen,
-                      title: Text(
-                        l10n.homesteadSfxTitle,
-                        style: const TextStyle(
-                          color: SolvilleTheme.timberDark,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                        ),
-                      ),
-                      subtitle: Text(
-                        l10n.homesteadSfxSubtitle,
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      value: controller.sfxEnabled,
-                      onChanged: (_) => controller.toggleSfx(),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
               // 2. Homestead Farm Journal Summary
               SolvilleMenuCard(
                 color: const Color(0xFFFFF8E1),
-                radius: 18,
+                radius: 16,
                 padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      l10n.homesteadJournalHeading,
-                      style: const TextStyle(
-                        color: SolvilleTheme.timberDark,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                      ),
+                    Row(
+                      children: <Widget>[
+                        const SolvilleIconMedallion(
+                          size: 32,
+                          backgroundColor: Color(0xFFFFECB3),
+                          child: Text('📖', style: TextStyle(fontSize: 17)),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            l10n.homesteadJournalHeading,
+                            style: const TextStyle(
+                              color: SolvilleTheme.timberDark,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Wrap(
-                      spacing: 10,
-                      runSpacing: 8,
+                      spacing: 8,
+                      runSpacing: 7,
                       children: <Widget>[
                         _JournalBadge(
                           label: l10n.homesteadJournalDay(
@@ -248,30 +280,42 @@ class HomesteadAndAudioModal extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
               // 3. Language Selector Card
               SolvilleMenuCard(
                 color: SolvilleTheme.warmCream,
-                radius: 18,
+                radius: 16,
                 padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      l10n.homesteadLanguageHeading,
-                      style: const TextStyle(
-                        color: SolvilleTheme.timberDark,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                      ),
+                    Row(
+                      children: <Widget>[
+                        const SolvilleIconMedallion(
+                          size: 32,
+                          child: Text('🌐', style: TextStyle(fontSize: 17)),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            l10n.homesteadLanguageHeading,
+                            style: const TextStyle(
+                              color: SolvilleTheme.timberDark,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
                       l10n.homesteadLanguageSubtitle,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.black87,
+                      style: TextStyle(
+                        fontSize: 12.2,
+                        fontWeight: FontWeight.w600,
+                        color: SolvilleTheme.timberDark.withValues(alpha: 0.8),
                       ),
                     ),
                     const SizedBox(height: 10),
