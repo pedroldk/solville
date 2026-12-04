@@ -420,4 +420,92 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Smart hover badge, ghost/sweep previews, celebration VFX, and mobile 390x844 bubble clamping render cleanly',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var state = FarmSimulationEngine().createNewGame();
+      state = state.copyWith(
+        farmer: state.farmer.copyWith(
+          carriedCrates: <ProductId>[ProductId.tomato],
+        ),
+      );
+      await SaveGameRepository().saveGame(state);
+
+      final controller = SolvilleController(
+        soundService: CozySoundService(silentPlatformOutput: true),
+      );
+      await controller.initialize();
+
+      await tester.pumpWidget(SolvilleApp(controller: controller));
+      await tester.pump(const Duration(milliseconds: 80));
+
+      final gameWidget = tester.widget<GameWidget<SolvilleGame>>(
+        find.byType(GameWidget<SolvilleGame>),
+      );
+      final game = gameWidget.game!;
+
+      // Exercise Smart-mode hover badge across ripe crop, soil, weeds, well & stall
+      for (final pos in const <GridPos>[
+        GridPos(4, 3),
+        GridPos(6, 3),
+        GridPos(5, 4),
+        FarmSimulationEngine.wellPos,
+        FarmSimulationEngine.marketStallPos,
+      ]) {
+        controller.setHoveredTile(pos);
+        game.update(0.05);
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+
+      // Exercise Sweep aura + Seed & Build ghost cost pills
+      controller.togglePaintSweepMode();
+      controller.selectTool(ToolMode.seed);
+      controller.setHoveredTile(const GridPos(6, 3));
+      game.update(0.05);
+      await tester.pump(const Duration(milliseconds: 20));
+
+      controller.selectTool(ToolMode.build);
+      controller.setHoveredTile(const GridPos(3, 5));
+      game.update(0.05);
+      await tester.pump(const Duration(milliseconds: 20));
+
+      // Trigger celebratory VFX + stall coin pop + micro-camera pulse
+      controller.onVisualSimEvent?.call(
+        const SimEvent(
+          type: SimEventType.goldenHarvest,
+          tile: GridPos(4, 3),
+          amount: 4,
+        ),
+      );
+      controller.onVisualSimEvent?.call(
+        const SimEvent(
+          type: SimEventType.coinsEarned,
+          tile: FarmSimulationEngine.marketStallPos,
+          amount: 38,
+        ),
+      );
+      controller.onVisualSimEvent?.call(
+        const SimEvent(type: SimEventType.trophyUnlocked),
+      );
+      controller.onVisualSimEvent?.call(
+        const SimEvent(type: SimEventType.newDay),
+      );
+      game.update(0.08);
+      await tester.pump(const Duration(milliseconds: 20));
+      game.update(0.25);
+      await tester.pump(const Duration(milliseconds: 20));
+
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      controller.dispose();
+    },
+  );
 }

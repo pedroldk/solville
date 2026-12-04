@@ -49,6 +49,21 @@ class LandmarksAndStructuresPainter {
     fontWeight: FontWeight.w900,
   );
 
+  double _clampBubbleX(
+    double desiredX,
+    double halfWidth,
+    double? minScreenWorldX,
+    double? maxScreenWorldX,
+  ) {
+    if (minScreenWorldX == null || maxScreenWorldX == null) return desiredX;
+    final minAllowed = minScreenWorldX + halfWidth;
+    final maxAllowed = maxScreenWorldX - halfWidth;
+    if (minAllowed > maxAllowed) {
+      return (minScreenWorldX + maxScreenWorldX) * 0.5;
+    }
+    return desiredX.clamp(minAllowed, maxAllowed);
+  }
+
   void drawTileContents(
     Canvas canvas, {
     required GridPos pos,
@@ -61,6 +76,8 @@ class LandmarksAndStructuresPainter {
     bool isSunPassActive = true,
     bool showDetailedMeters = false,
     double popScale = 1.0,
+    double? minScreenWorldX,
+    double? maxScreenWorldX,
     String homesteadLabel = '🏡 Homestead',
     String refillLabel = '🪣 Refill',
     String barnLabel = '🏠 Barn',
@@ -94,7 +111,7 @@ class LandmarksAndStructuresPainter {
         if (showDetailedMeters) {
           CanvasDrawHelpers.drawFloatingStatusPill(
             canvas,
-            cx,
+            _clampBubbleX(cx, 46.0, minScreenWorldX, maxScreenWorldX),
             cy - 74,
             homesteadLabel,
           );
@@ -104,7 +121,7 @@ class LandmarksAndStructuresPainter {
         if (showDetailedMeters) {
           CanvasDrawHelpers.drawFloatingStatusPill(
             canvas,
-            cx,
+            _clampBubbleX(cx, 42.0, minScreenWorldX, maxScreenWorldX),
             cy - 60,
             refillLabel,
           );
@@ -120,7 +137,7 @@ class LandmarksAndStructuresPainter {
         if (showDetailedMeters && totalBarnCrates == 0) {
           CanvasDrawHelpers.drawFloatingStatusPill(
             canvas,
-            cx,
+            _clampBubbleX(cx, 42.0, minScreenWorldX, maxScreenWorldX),
             cy - 70,
             barnLabel,
           );
@@ -134,32 +151,53 @@ class LandmarksAndStructuresPainter {
           animTime,
         );
         if (showDetailedMeters) {
+          final badgeX = _clampBubbleX(
+            cx - 26,
+            12.0,
+            minScreenWorldX,
+            maxScreenWorldX,
+          );
           CanvasDrawHelpers.drawActionCircleBadge(
             canvas,
-            Offset(cx - 26, cy - 52),
+            Offset(badgeX, cy - 52),
             '📈',
             radius: 11.5,
           );
           if (market.expressOrder != null) {
+            final bubbleX = _clampBubbleX(
+              cx + 22,
+              26.0,
+              minScreenWorldX,
+              maxScreenWorldX,
+            );
+            final bubbleY = (bubbleX - badgeX).abs() < 39.0
+                ? cy - 68
+                : cy - 54;
             _buildingsPainter.drawExpressOrderBubble(
               canvas,
-              cx + 22,
-              cy - 54,
+              bubbleX,
+              bubbleY,
               market.expressOrder!,
             );
           }
         } else if (market.expressOrder != null) {
           final pulse = 0.5 + 0.5 * math.sin(animTime * 4.5);
+          final starX = _clampBubbleX(
+            cx + 22,
+            11.0,
+            minScreenWorldX,
+            maxScreenWorldX,
+          );
           _fillPaint.color = const Color(0x4DFFD54F);
           canvas.drawCircle(
-            Offset(cx + 22, cy - 48),
+            Offset(starX, cy - 48),
             7.8 + pulse * 1.6,
             _fillPaint,
           );
           _fillPaint.color = const Color(0xFFFFCA28);
           CanvasDrawHelpers.drawStar4(
             canvas,
-            Offset(cx + 22, cy - 48),
+            Offset(starX, cy - 48),
             5.5 + pulse * 0.8,
             _fillPaint,
             rotation: animTime * 0.9,

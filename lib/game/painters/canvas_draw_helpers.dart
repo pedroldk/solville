@@ -92,6 +92,9 @@ abstract final class CanvasDrawHelpers {
     _textCache.clear();
   }
 
+  static Size measureText(String text, TextStyle style) =>
+      _getTextPainter(text, style).size;
+
   static void drawCenteredText(
     Canvas canvas,
     String text,

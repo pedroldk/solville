@@ -108,6 +108,25 @@ class CharactersAndFxPainter {
     ..color = const Color(0x70CBEFFF)
     ..strokeWidth = 1.6
     ..strokeCap = StrokeCap.round;
+  final Paint _textPillFillPaint = Paint();
+  final Paint _textPillBorderPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.1;
+
+  double _clampBubbleX(
+    double desiredX,
+    double halfWidth,
+    double? minScreenWorldX,
+    double? maxScreenWorldX,
+  ) {
+    if (minScreenWorldX == null || maxScreenWorldX == null) return desiredX;
+    final minAllowed = minScreenWorldX + halfWidth;
+    final maxAllowed = maxScreenWorldX - halfWidth;
+    if (minAllowed > maxAllowed) {
+      return (minScreenWorldX + maxScreenWorldX) * 0.5;
+    }
+    return desiredX.clamp(minAllowed, maxAllowed);
+  }
 
   static final RRect _waterCanRRect = RRect.fromRectAndRadius(
     const Rect.fromLTWH(-4, -3, 7.5, 6),
@@ -610,6 +629,8 @@ class CharactersAndFxPainter {
     ProductId? boomHighlight,
     double animTime, {
     double dayProgress = 0.35,
+    double? minScreenWorldX,
+    double? maxScreenWorldX,
   }) {
     final world = iso.gridToWorld(villager.gx, 0.0);
     final isWalking = villager.pauseTimer <= 0;
@@ -837,8 +858,18 @@ class CharactersAndFxPainter {
     if (villager.heartTimer > 0.0) {
       final label = villager.purchaseBubbleText ?? '💛';
       if (villager.purchaseBubbleText != null) {
-        final bubbleCenter = Offset(cx, cy - 42 - bob);
-        final w = (label.length * 6.5 + 14.0).clamp(44.0, 98.0);
+        final measuredW = CanvasDrawHelpers.measureText(
+          label,
+          _villagerCravingStyle,
+        ).width;
+        final w = (measuredW + 16.0).clamp(44.0, 108.0);
+        final bubbleX = _clampBubbleX(
+          cx,
+          w * 0.5,
+          minScreenWorldX,
+          maxScreenWorldX,
+        );
+        final bubbleCenter = Offset(bubbleX, cy - 42 - bob);
         final bubble = RRect.fromRectAndRadius(
           Rect.fromCenter(center: bubbleCenter, width: w, height: 19),
           const Radius.circular(9.5),
@@ -858,17 +889,28 @@ class CharactersAndFxPainter {
           _villagerCravingStyle,
         );
       } else {
+        final heartX = _clampBubbleX(
+          cx,
+          12.0,
+          minScreenWorldX,
+          maxScreenWorldX,
+        );
         CanvasDrawHelpers.drawCenteredText(
           canvas,
           label,
-          Offset(cx, cy - 40 - bob),
+          Offset(heartX, cy - 40 - bob),
           _villagerCravingStyle,
         );
       }
     }
   }
 
-  void drawFloatingVfx(Canvas canvas, List<FloatingVfx> effects) {
+  void drawFloatingVfx(
+    Canvas canvas,
+    List<FloatingVfx> effects, {
+    double? minScreenWorldX,
+    double? maxScreenWorldX,
+  }) {
     for (var i = 0; i < effects.length; i++) {
       final fx = effects[i];
       final t = (fx.life / fx.maxLife).clamp(0.0, 1.0);
@@ -883,13 +925,30 @@ class CharactersAndFxPainter {
             alphaStep,
             fontSize: fontSize,
           );
+          final textSize = CanvasDrawHelpers.measureText(fx.text!, style);
+          final pillW = textSize.width + 13.0;
+          final pillH = textSize.height + 4.5;
+          final drawX = _clampBubbleX(
+            fx.x,
+            pillW * 0.5,
+            minScreenWorldX,
+            maxScreenWorldX,
+          );
+          _textPillFillPaint.color = Color.fromRGBO(38, 20, 18, 0.64 * t);
+          _textPillBorderPaint.color = fx.color.withValues(alpha: 0.48 * t);
           final elapsed = fx.maxLife - fx.life;
           if (elapsed < 0.14) {
             final p = (elapsed / 0.14).clamp(0.0, 1.0);
             final popScale = 0.72 + math.sin(p * math.pi * 0.75) * 0.46;
+            final pill = RRect.fromRectAndRadius(
+              Rect.fromCenter(center: Offset.zero, width: pillW, height: pillH),
+              Radius.circular(pillH * 0.5),
+            );
             canvas.save();
-            canvas.translate(fx.x, fx.y);
+            canvas.translate(drawX, fx.y);
             canvas.scale(popScale);
+            canvas.drawRRect(pill, _textPillFillPaint);
+            canvas.drawRRect(pill, _textPillBorderPaint);
             CanvasDrawHelpers.drawCenteredText(
               canvas,
               fx.text!,
@@ -898,10 +957,17 @@ class CharactersAndFxPainter {
             );
             canvas.restore();
           } else {
+            final center = Offset(drawX, fx.y);
+            final pill = RRect.fromRectAndRadius(
+              Rect.fromCenter(center: center, width: pillW, height: pillH),
+              Radius.circular(pillH * 0.5),
+            );
+            canvas.drawRRect(pill, _textPillFillPaint);
+            canvas.drawRRect(pill, _textPillBorderPaint);
             CanvasDrawHelpers.drawCenteredText(
               canvas,
               fx.text!,
-              Offset(fx.x, fx.y),
+              center,
               style,
             );
           }
@@ -942,6 +1008,8 @@ class CharactersAndFxPainter {
             width: spinWidth,
             height: coinH,
           );
+          _fillPaint.color = const Color(0xFFFFF59D).withValues(alpha: 0.28 * t);
+          canvas.drawCircle(Offset(fx.x, fx.y), fx.size * 1.45, _fillPaint);
           _fillPaint.color = fx.color.withValues(alpha: (0.4 + 0.6 * t).clamp(0.0, 1.0));
           canvas.drawOval(coinRect, _fillPaint);
           _strokePaint
@@ -1267,8 +1335,10 @@ class CharactersAndFxPainter {
     Canvas canvas,
     GridPos targetPos,
     String hintEmoji,
-    double animTime,
-  ) {
+    double animTime, {
+    double? minScreenWorldX,
+    double? maxScreenWorldX,
+  }) {
     final center = iso.tileCenterToWorld(targetPos);
     final bounce = math.sin(animTime * 3.0).abs() * 7.0;
     final pulse = 0.65 + 0.35 * math.sin(animTime * 2.8);
@@ -1285,8 +1355,18 @@ class CharactersAndFxPainter {
       _strokePaint,
     );
 
-    final badgeCenter = Offset(center.x, center.y - 46 - bounce);
-    final pillWidth = (hintEmoji.length * 7.2 + 24.0).clamp(68.0, 210.0);
+    final measuredW = CanvasDrawHelpers.measureText(
+      hintEmoji,
+      _spotlightTextStyle,
+    ).width;
+    final pillWidth = (measuredW + 24.0).clamp(68.0, 210.0);
+    final badgeX = _clampBubbleX(
+      center.x,
+      pillWidth * 0.5,
+      minScreenWorldX,
+      maxScreenWorldX,
+    );
+    final badgeCenter = Offset(badgeX, center.y - 46 - bounce);
     final pill = RRect.fromRectAndRadius(
       Rect.fromCenter(center: badgeCenter, width: pillWidth, height: 26),
       const Radius.circular(13),
@@ -1299,11 +1379,15 @@ class CharactersAndFxPainter {
       ..color = const Color(0xFFFF8F00)
       ..strokeWidth = 2.0;
     canvas.drawRRect(pill, _strokePaint);
+    final tipX = center.x.clamp(
+      badgeX - pillWidth * 0.5 + 14.0,
+      badgeX + pillWidth * 0.5 - 14.0,
+    );
     _pointerPath
       ..reset()
-      ..moveTo(badgeCenter.dx - 6, badgeCenter.dy + 13)
-      ..lineTo(badgeCenter.dx + 6, badgeCenter.dy + 13)
-      ..lineTo(badgeCenter.dx, badgeCenter.dy + 19)
+      ..moveTo(tipX - 6, badgeCenter.dy + 13)
+      ..lineTo(tipX + 6, badgeCenter.dy + 13)
+      ..lineTo(tipX, badgeCenter.dy + 19)
       ..close();
     _fillPaint.color = const Color(0xFFFF8F00);
     canvas.drawPath(_pointerPath, _fillPaint);
@@ -1514,7 +1598,7 @@ class CharactersAndFxPainter {
 
     switch (event.type) {
       case SimEventType.dig:
-        for (var i = 0; i < 10; i++) {
+        for (var i = 0; i < 8; i++) {
           pool.add(
             FloatingVfx(
               x: world.x + (rng.nextDouble() - 0.5) * 18,
@@ -1613,7 +1697,7 @@ class CharactersAndFxPainter {
             isRing: true,
           ),
         );
-        for (var i = 0; i < 10; i++) {
+        for (var i = 0; i < 8; i++) {
           pool.add(
             FloatingVfx(
               x: world.x + (rng.nextDouble() - 0.5) * 24,
@@ -1877,7 +1961,7 @@ class CharactersAndFxPainter {
               ),
             );
           }
-          for (var i = 0; i < 6; i++) {
+          for (var i = 0; i < 4; i++) {
             pool.add(
               FloatingVfx(
                 x: world.x + (rng.nextDouble() - 0.5) * 24,

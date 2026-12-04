@@ -76,6 +76,11 @@ class IsometricDioramaWorldComponent extends Component
   final Paint _sweepAuraStrokePaint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeJoin = StrokeJoin.round;
+  final Paint _smartBadgeShadowPaint = Paint()..color = const Color(0x28261412);
+  final Paint _smartBadgeFillPaint = Paint()..color = const Color(0xDCFFFDF6);
+  final Paint _smartBadgeBorderPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.6;
   Shader? _sweepAuraShader;
 
   List<GridPos> _cachedGridPos = const <GridPos>[];
@@ -353,6 +358,12 @@ class IsometricDioramaWorldComponent extends Component
     final maxVisX = visibleRect.right;
     final minVisY = visibleRect.top;
     final maxVisY = visibleRect.bottom;
+    final double? minScreenWorldX = hasValidViewport
+        ? rawVisible.left + 8.0
+        : null;
+    final double? maxScreenWorldX = hasValidViewport
+        ? rawVisible.right - 8.0
+        : null;
 
     // Pass 0: Multi-layer parallax cumulus clouds behind floating island
     _atmospherePainter.drawParallaxClouds(
@@ -498,6 +509,8 @@ class IsometricDioramaWorldComponent extends Component
               isSunPassActive: sunPassActive,
               showDetailedMeters: showMeters,
               popScale: popScale,
+              minScreenWorldX: minScreenWorldX,
+              maxScreenWorldX: maxScreenWorldX,
               homesteadLabel: controller.landmarkHomesteadLabel,
               refillLabel: controller.landmarkRefillLabel,
               barnLabel: controller.landmarkBarnLabel,
@@ -517,6 +530,8 @@ class IsometricDioramaWorldComponent extends Component
         maxVisX: maxVisX,
         minVisY: minVisY,
         maxVisY: maxVisY,
+        minScreenWorldX: minScreenWorldX,
+        maxScreenWorldX: maxScreenWorldX,
       );
     }
 
@@ -531,6 +546,8 @@ class IsometricDioramaWorldComponent extends Component
       maxVisX: maxVisX,
       minVisY: minVisY,
       maxVisY: maxVisY,
+      minScreenWorldX: minScreenWorldX,
+      maxScreenWorldX: maxScreenWorldX,
     );
 
     // Pass 2.5: Additive warm lantern, window & hearth light pools at dusk
@@ -604,17 +621,39 @@ class IsometricDioramaWorldComponent extends Component
 
     // Pass 3.4: Zero-text 3-Step Visual Onboarding Spotlight & Contextual Guidance
     if (state.onboardingStep < 3) {
-      _drawOnboardingCue(canvas, state);
+      _drawOnboardingCue(
+        canvas,
+        state,
+        minScreenWorldX: minScreenWorldX,
+        maxScreenWorldX: maxScreenWorldX,
+      );
     } else {
-      _drawContextualGuidanceCue(canvas, state);
+      _drawContextualGuidanceCue(
+        canvas,
+        state,
+        minScreenWorldX: minScreenWorldX,
+        maxScreenWorldX: maxScreenWorldX,
+      );
     }
 
-    // Pass 3.5: Sweep brush aura & Ghost placement preview on hovered tile
+    // Pass 3.5: Sweep brush aura, Smart-mode hover badge & Ghost preview
     if (hovered != null && state.inBounds(hovered)) {
       if (controller.paintSweepMode) {
         _drawSweepBrushAura(canvas, hovered);
       }
-      if (state.activeTool == ToolMode.seed ||
+      if (state.activeTool == ToolMode.smart) {
+        _drawSmartHoverBadge(
+          canvas,
+          state,
+          hovered,
+          sunPassActive: sunPassActive,
+          hasQueueMarker:
+              state.actionQueue.isNotEmpty &&
+              _queueStepsByPos.containsKey(hovered),
+          minScreenWorldX: minScreenWorldX,
+          maxScreenWorldX: maxScreenWorldX,
+        );
+      } else if (state.activeTool == ToolMode.seed ||
           state.activeTool == ToolMode.build) {
         _drawGhostPreview(canvas, state, hovered);
       }
@@ -628,7 +667,12 @@ class IsometricDioramaWorldComponent extends Component
       dayProgress: state.dayProgress,
       animTime: _animTime,
     );
-    _fxPainter.drawFloatingVfx(canvas, _vfx);
+    _fxPainter.drawFloatingVfx(
+      canvas,
+      _vfx,
+      minScreenWorldX: minScreenWorldX,
+      maxScreenWorldX: maxScreenWorldX,
+    );
   }
 
   int _computeTerrainSignatureHash(
@@ -664,6 +708,8 @@ class IsometricDioramaWorldComponent extends Component
     required double maxVisX,
     required double minVisY,
     required double maxVisY,
+    double? minScreenWorldX,
+    double? maxScreenWorldX,
   }) {
     while (true) {
       var bestId = -1;
@@ -714,13 +760,20 @@ class IsometricDioramaWorldComponent extends Component
             boomHighlight,
             _animTime,
             dayProgress: state.dayProgress,
+            minScreenWorldX: minScreenWorldX,
+            maxScreenWorldX: maxScreenWorldX,
           );
         }
       }
     }
   }
 
-  void _drawOnboardingCue(Canvas canvas, GameState state) {
+  void _drawOnboardingCue(
+    Canvas canvas,
+    GameState state, {
+    double? minScreenWorldX,
+    double? maxScreenWorldX,
+  }) {
     if (state.onboardingStep == 0) {
       GridPos target = const GridPos(4, 3);
       for (var y = 1; y < state.gridSize; y++) {
@@ -739,6 +792,8 @@ class IsometricDioramaWorldComponent extends Component
         target,
         controller.spotlightHarvestLabel,
         _animTime,
+        minScreenWorldX: minScreenWorldX,
+        maxScreenWorldX: maxScreenWorldX,
       );
     } else if (state.onboardingStep == 1) {
       _fxPainter.drawOnboardingSpotlight(
@@ -746,6 +801,8 @@ class IsometricDioramaWorldComponent extends Component
         FarmSimulationEngine.marketStallPos,
         controller.spotlightSellLabel,
         _animTime,
+        minScreenWorldX: minScreenWorldX,
+        maxScreenWorldX: maxScreenWorldX,
       );
     } else if (state.onboardingStep == 2) {
       GridPos? target;
@@ -807,11 +864,18 @@ class IsometricDioramaWorldComponent extends Component
         resolvedTarget,
         stepLabel,
         _animTime,
+        minScreenWorldX: minScreenWorldX,
+        maxScreenWorldX: maxScreenWorldX,
       );
     }
   }
 
-  void _drawContextualGuidanceCue(Canvas canvas, GameState state) {
+  void _drawContextualGuidanceCue(
+    Canvas canvas,
+    GameState state, {
+    double? minScreenWorldX,
+    double? maxScreenWorldX,
+  }) {
     if (state.farmer.carriedCrates.length >= state.maxCarryCrates &&
         !state.actionQueue.any(
           (a) =>
@@ -823,6 +887,8 @@ class IsometricDioramaWorldComponent extends Component
         FarmSimulationEngine.marketStallPos,
         controller.spotlightSellLabel,
         _animTime,
+        minScreenWorldX: minScreenWorldX,
+        maxScreenWorldX: maxScreenWorldX,
       );
       return;
     }
@@ -834,6 +900,8 @@ class IsometricDioramaWorldComponent extends Component
         FarmSimulationEngine.wellPos,
         controller.landmarkRefillLabel,
         _animTime,
+        minScreenWorldX: minScreenWorldX,
+        maxScreenWorldX: maxScreenWorldX,
       );
       return;
     }
@@ -850,6 +918,8 @@ class IsometricDioramaWorldComponent extends Component
               p,
               controller.spotlightStepWaterLabel,
               _animTime,
+              minScreenWorldX: minScreenWorldX,
+              maxScreenWorldX: maxScreenWorldX,
             );
             return;
           }
@@ -858,6 +928,7 @@ class IsometricDioramaWorldComponent extends Component
     }
   }
 
+  static const TextStyle _smartEmojiStyle = TextStyle(fontSize: 15.0);
   static const TextStyle _ghostEmojiStyle = TextStyle(fontSize: 18);
   static const TextStyle _ghostCostTextStyle = TextStyle(
     color: Color(0xFFFFFFFF),
@@ -914,6 +985,220 @@ class IsometricDioramaWorldComponent extends Component
   bool _isPlacementValid(GameState state, GridPos pos, TileState tile) {
     final info = _placementInfo(state, pos, tile);
     return info.tileValid && info.affordable;
+  }
+
+  bool _canLoadKettleForHover(GameState state, TileState tile) {
+    final carried = state.farmer.carriedCrates;
+    if (carried.isEmpty) return false;
+    final req = tile.kettleRecipe.requiredIngredients;
+    if (req.isEmpty) {
+      for (var i = 0; i < carried.length; i++) {
+        if (carried[i].canMakePreserves) return true;
+      }
+      return false;
+    }
+    var hasCarriedIngredient = false;
+    for (var i = 0; i < carried.length; i++) {
+      if (req.contains(carried[i])) {
+        hasCarriedIngredient = true;
+        break;
+      }
+    }
+    if (!hasCarriedIngredient) return false;
+    for (var r = 0; r < req.length; r++) {
+      final ingredient = req[r];
+      var count = state.barnStock[ingredient] ?? 0;
+      for (var i = 0; i < carried.length; i++) {
+        if (carried[i] == ingredient) count++;
+      }
+      if (count < 1) return false;
+    }
+    return true;
+  }
+
+  ActionKind? _resolveSmartHoverAction(
+    GameState state,
+    GridPos pos,
+    TileState tile, {
+    required bool sunPassActive,
+  }) {
+    if (pos.y == 0 && tile.structure != StructureType.marketStall) {
+      return null;
+    }
+    if (tile.structure.requiresSunPass &&
+        !sunPassActive &&
+        !tile.isReadyToHarvest) {
+      return null;
+    }
+    if (tile.structure == StructureType.well) {
+      return ActionKind.refillWater;
+    }
+    if (tile.landmark != LandmarkKind.none && !tile.landmarkClaimed) {
+      return ActionKind.claimLandmark;
+    }
+    if (tile.landmark == LandmarkKind.oasisFountain && tile.landmarkClaimed) {
+      return ActionKind.refillWater;
+    }
+    if (tile.structure == StructureType.marketStall) {
+      return ActionKind.sellAtStall;
+    }
+    if (tile.structure == StructureType.barn) {
+      return ActionKind.storeInBarn;
+    }
+    if (tile.structure == StructureType.farmhouse) {
+      return null;
+    }
+
+    bool hasQueuedKind(ActionKind kind) {
+      final q = state.actionQueue;
+      for (var i = 0; i < q.length; i++) {
+        final a = q[i];
+        if (a.target == pos && a.kind == kind) return true;
+      }
+      return false;
+    }
+
+    if (tile.droppedCrate != null && !hasQueuedKind(ActionKind.pickupCrate)) {
+      return ActionKind.pickupCrate;
+    }
+    if (tile.structure == StructureType.lemonTree) {
+      return tile.producerCrates > 0 && !hasQueuedKind(ActionKind.harvest)
+          ? ActionKind.harvest
+          : null;
+    }
+    if (tile.structure == StructureType.artisanPress) {
+      if (tile.producerCrates > 0 && !hasQueuedKind(ActionKind.harvest)) {
+        return ActionKind.harvest;
+      }
+      if (!tile.producerActive &&
+          _canLoadKettleForHover(state, tile) &&
+          !hasQueuedKind(ActionKind.loadArtisan)) {
+        return ActionKind.loadArtisan;
+      }
+      return null;
+    }
+    if (tile.animal != null) {
+      if (tile.animal!.readyCrates > 0 && !hasQueuedKind(ActionKind.harvest)) {
+        return ActionKind.harvest;
+      }
+      if (tile.animal!.type != AnimalType.bee &&
+          tile.animal!.feedLevel < 0.80 &&
+          !hasQueuedKind(ActionKind.tendAnimal)) {
+        return ActionKind.tendAnimal;
+      }
+      return null;
+    }
+    if (tile.structure != StructureType.none &&
+        tile.structure != StructureType.flowerArch) {
+      return null;
+    }
+    if (tile.crop != null) {
+      if (tile.crop!.isRipe && !hasQueuedKind(ActionKind.harvest)) {
+        return ActionKind.harvest;
+      }
+      if (tile.moisture < 0.85 && !hasQueuedKind(ActionKind.water)) {
+        return ActionKind.water;
+      }
+      return null;
+    }
+    final hasQueuedDig = hasQueuedKind(ActionKind.dig);
+    final hasQueuedPlant = hasQueuedKind(ActionKind.plant);
+    final hasQueuedWater = hasQueuedKind(ActionKind.water);
+    if ((tile.ground == GroundType.weeds || tile.ground == GroundType.grass) &&
+        !hasQueuedDig) {
+      return ActionKind.dig;
+    }
+    if ((tile.ground == GroundType.soil || hasQueuedDig) && !hasQueuedPlant) {
+      return ActionKind.plant;
+    }
+    if ((tile.ground == GroundType.soil || hasQueuedPlant) && !hasQueuedWater) {
+      return ActionKind.water;
+    }
+    return null;
+  }
+
+  void _drawSmartHoverBadge(
+    Canvas canvas,
+    GameState state,
+    GridPos hovered, {
+    required bool sunPassActive,
+    required bool hasQueueMarker,
+    double? minScreenWorldX,
+    double? maxScreenWorldX,
+  }) {
+    final tile = state.tileAt(hovered);
+    final action = _resolveSmartHoverAction(
+      state,
+      hovered,
+      tile,
+      sunPassActive: sunPassActive,
+    );
+    if (action == null) return;
+
+    final willHaveCrates =
+        state.farmer.carriedCrates.isNotEmpty ||
+        state.actionQueue.any(
+          (a) =>
+              a.kind == ActionKind.harvest || a.kind == ActionKind.pickupCrate,
+        );
+    if ((action == ActionKind.sellAtStall || action == ActionKind.storeInBarn) &&
+        !willHaveCrates) {
+      return;
+    }
+
+    final (String emoji, Color borderColor) = switch (action) {
+      ActionKind.harvest || ActionKind.pickupCrate => (
+        '🌾',
+        const Color(0xCCFFB300),
+      ),
+      ActionKind.water || ActionKind.refillWater => (
+        action == ActionKind.refillWater ? '🪣' : '💧',
+        const Color(0xCC29B6F6),
+      ),
+      ActionKind.dig => ('⛏️', const Color(0xCC8D6E63)),
+      ActionKind.plant => () {
+        final crop = SolvilleCatalog.crops[state.selectedSeed];
+        final isFree =
+            !state.unlockedSeeds.contains(state.selectedSeed) &&
+            (state.trialSeeds[state.selectedSeed] ?? 0) > 0;
+        final affordable = crop == null || isFree || state.coins >= crop.seedCost;
+        return (
+          '🌱',
+          affordable ? const Color(0xCC43A047) : const Color(0xCCE53935),
+        );
+      }(),
+      ActionKind.sellAtStall => ('🪙', const Color(0xCCFFB300)),
+      ActionKind.storeInBarn => ('📦', const Color(0xCC8D6E63)),
+      ActionKind.tendAnimal => ('🌾', const Color(0xCC66BB6A)),
+      ActionKind.loadArtisan => ('🫙', const Color(0xCCAB47BC)),
+      ActionKind.claimLandmark => ('💎', const Color(0xCC26C6DA)),
+      _ => ('', const Color(0xCCFFB300)),
+    };
+    if (emoji.isEmpty) return;
+
+    final center = iso.tileCenterToWorld(hovered);
+    final bob = math.sin(_animTime * 3.4) * 1.8;
+    var desiredX = hasQueueMarker ? center.x + 20.0 : center.x;
+    if (minScreenWorldX != null && maxScreenWorldX != null) {
+      final minX = minScreenWorldX + 16.0;
+      final maxX = maxScreenWorldX - 16.0;
+      desiredX = minX <= maxX ? desiredX.clamp(minX, maxX) : (minX + maxX) * 0.5;
+    }
+    final badgeCenter = Offset(desiredX, center.y - 24.0 + bob);
+    canvas.drawCircle(
+      badgeCenter.translate(0.0, 1.5),
+      12.0,
+      _smartBadgeShadowPaint,
+    );
+    canvas.drawCircle(badgeCenter, 12.0, _smartBadgeFillPaint);
+    _smartBadgeBorderPaint.color = borderColor;
+    canvas.drawCircle(badgeCenter, 12.0, _smartBadgeBorderPaint);
+    CanvasDrawHelpers.drawCenteredText(
+      canvas,
+      emoji,
+      badgeCenter,
+      _smartEmojiStyle,
+    );
   }
 
   void _drawSweepBrushAura(Canvas canvas, GridPos hovered) {
