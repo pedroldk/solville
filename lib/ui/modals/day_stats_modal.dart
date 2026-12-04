@@ -222,39 +222,68 @@ class DayStatsModal extends StatelessWidget {
                     horizontal: 10,
                     vertical: 7,
                   ),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 5,
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      if (boomProducts.isNotEmpty)
-                        SolvilleBadge(
-                          label:
-                              '${boomProducts.map(SolvilleCatalog.productEmoji).join(' ')} ${l10n.marketTrendLabel(MarketTrend.boom)}',
-                          color: const Color(0xFFFFD54F),
-                          borderColor: const Color(0xFFE65100),
-                          textColor: const Color(0xFFBF360C),
-                          fontSize: 11.5,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          const SolvilleIcon(
+                            kind: SolvilleIconKind.marketStall,
+                            size: 14,
                           ),
-                          borderRadius: 9,
-                        ),
-                      if (hasDailyReq)
-                        SolvilleBadge(
-                          label:
-                              '💌 ${SolvilleCatalog.productEmoji(dailyReq.product)} ×${dailyReq.requiredCount} (+${dailyReq.bonusReward}☀️)',
-                          color: const Color(0xFFFFF8E1),
-                          borderColor: const Color(0x78795548),
-                          fontSize: 11.5,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              l10n.marketTodayPricesHeading,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: SolvilleTheme.timberDark,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11.5,
+                              ),
+                            ),
                           ),
-                          borderRadius: 9,
-                        ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 5,
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          if (boomProducts.isNotEmpty)
+                            SolvilleBadge(
+                              label:
+                                  '${boomProducts.map(SolvilleCatalog.productEmoji).join(' ')} ${l10n.marketTrendLabel(MarketTrend.boom)}',
+                              color: const Color(0xFFFFD54F),
+                              borderColor: const Color(0xFFE65100),
+                              textColor: const Color(0xFFBF360C),
+                              fontSize: 11.5,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              borderRadius: 9,
+                            ),
+                          if (hasDailyReq)
+                            SolvilleBadge(
+                              label:
+                                  '💌 ${SolvilleCatalog.productEmoji(dailyReq.product)} ×${dailyReq.requiredCount} (+${dailyReq.bonusReward}☀️)',
+                              color: const Color(0xFFFFF8E1),
+                              borderColor: const Color(0x78795548),
+                              fontSize: 11.5,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              borderRadius: 9,
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ),

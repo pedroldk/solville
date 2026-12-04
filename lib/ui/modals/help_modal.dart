@@ -281,7 +281,11 @@ class HelpAndControlsModal extends StatelessWidget {
           ),
 
           const SizedBox(height: 12),
-          _FieldGuideExpander(l10n: l10n, isMobile: isMobile),
+          _FieldGuideExpander(
+            l10n: l10n,
+            isMobile: isMobile,
+            onToggle: controller.playUiTap,
+          ),
         ],
       ),
     );
@@ -289,10 +293,15 @@ class HelpAndControlsModal extends StatelessWidget {
 }
 
 class _FieldGuideExpander extends StatefulWidget {
-  const _FieldGuideExpander({required this.l10n, required this.isMobile});
+  const _FieldGuideExpander({
+    required this.l10n,
+    required this.isMobile,
+    required this.onToggle,
+  });
 
   final AppLocalizations l10n;
   final bool isMobile;
+  final VoidCallback onToggle;
 
   @override
   State<_FieldGuideExpander> createState() => _FieldGuideExpanderState();
@@ -325,7 +334,10 @@ class _FieldGuideExpanderState extends State<_FieldGuideExpander> {
         children: <Widget>[
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _expanded = !_expanded),
+            onTap: () {
+              widget.onToggle();
+              setState(() => _expanded = !_expanded);
+            },
             child: Row(
               children: <Widget>[
                 const SolvilleIconMedallion(

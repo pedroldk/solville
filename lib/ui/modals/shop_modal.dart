@@ -63,49 +63,100 @@ class ShopModal extends StatelessWidget {
         return DefaultTabController(
           initialIndex: initialTab.clamp(0, 2),
           length: 3,
-          child: SolvilleDialogShell(
-            emoji: '🛒',
-            leadingIcon: const SolvilleIcon(
-              kind: SolvilleIconKind.shopBasket,
-              size: 22,
-            ),
-            title: l10n.shopTitle,
-            maxWidth: 680,
-            maxHeight: 560,
-            trailing: _AnimatedShopCoinPill(coins: state.coins),
-            child: Column(
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-                  child: SolvilleSegmentedTabs(
-                    labels: <String>[
-                      l10n.shopTabUpgrades,
-                      l10n.shopTabSeeds,
-                      l10n.shopTabBuild,
-                    ],
-                    icons: <Widget>[
-                      _TabAffordabilityDot(active: hasAffordableUpgrade),
-                      _TabAffordabilityDot(active: hasAffordableSeed),
-                      _TabAffordabilityDot(active: hasAffordableBuild),
-                    ],
+          child: _ShopTabTapAudio(
+            onTabChanged: controller.playUiTap,
+            child: SolvilleDialogShell(
+              emoji: '🛒',
+              leadingIcon: const SolvilleIcon(
+                kind: SolvilleIconKind.shopBasket,
+                size: 22,
+              ),
+              title: l10n.shopTitle,
+              maxWidth: 680,
+              maxHeight: 560,
+              trailing: _AnimatedShopCoinPill(coins: state.coins),
+              child: Column(
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                    child: SolvilleSegmentedTabs(
+                      labels: <String>[
+                        l10n.shopTabUpgrades,
+                        l10n.shopTabSeeds,
+                        l10n.shopTabBuild,
+                      ],
+                      icons: <Widget>[
+                        _TabAffordabilityDot(active: hasAffordableUpgrade),
+                        _TabAffordabilityDot(active: hasAffordableSeed),
+                        _TabAffordabilityDot(active: hasAffordableBuild),
+                      ],
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: TabBarView(
-                    children: <Widget>[
-                      _UpgradesTab(controller: controller),
-                      _SeedsTab(controller: controller),
-                      _BuildItemsTab(controller: controller),
-                    ],
+                  Expanded(
+                    child: TabBarView(
+                      children: <Widget>[
+                        _UpgradesTab(controller: controller),
+                        _SeedsTab(controller: controller),
+                        _BuildItemsTab(controller: controller),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
       },
     );
   }
+}
+
+class _ShopTabTapAudio extends StatefulWidget {
+  const _ShopTabTapAudio({
+    required this.onTabChanged,
+    required this.child,
+  });
+
+  final VoidCallback onTabChanged;
+  final Widget child;
+
+  @override
+  State<_ShopTabTapAudio> createState() => _ShopTabTapAudioState();
+}
+
+class _ShopTabTapAudioState extends State<_ShopTabTapAudio> {
+  TabController? _tabController;
+  int _lastIndex = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = DefaultTabController.maybeOf(context);
+    if (!identical(_tabController, next)) {
+      _tabController?.removeListener(_handleTab);
+      _tabController = next;
+      _lastIndex = next?.index ?? 0;
+      _tabController?.addListener(_handleTab);
+    }
+  }
+
+  void _handleTab() {
+    final ctrl = _tabController;
+    if (ctrl == null) return;
+    if (ctrl.index != _lastIndex) {
+      _lastIndex = ctrl.index;
+      widget.onTabChanged();
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController?.removeListener(_handleTab);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _TabAffordabilityDot extends StatelessWidget {

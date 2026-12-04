@@ -28,14 +28,27 @@ class MarketAndBarnModal extends StatelessWidget {
         final req = market.dailyRequest;
         final express = market.expressOrder;
         final stallFull = market.stallCrates.length >= MarketState.maxStallSlots;
-        var hotBarnCount = 0;
+
+        var priorityBarnCount = 0;
         for (final entry in state.barnStock.entries) {
           if (entry.value <= 0) continue;
-          final t = market.trendFor(entry.key);
-          if (t == MarketTrend.boom || t == MarketTrend.high) {
-            hotBarnCount += entry.value;
+          final product = entry.key;
+          final t = market.trendFor(product);
+          final isExpressMatch =
+              express != null &&
+              !express.isCompleted &&
+              !express.isExpired &&
+              express.product == product;
+          final isDailyMatch =
+              req != null && !req.isCompleted && req.product == product;
+          if (isExpressMatch ||
+              isDailyMatch ||
+              t == MarketTrend.boom ||
+              t == MarketTrend.high) {
+            priorityBarnCount += entry.value;
           }
         }
+
         final visibleProducts = ProductId.values.where((id) {
           if (!id.isSpecialtyCraft) return true;
           return (state.barnStock[id] ?? 0) > 0 ||
@@ -66,126 +79,47 @@ class MarketAndBarnModal extends StatelessWidget {
                 )
               : null,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 7, 16, 14),
             children: <Widget>[
               if (express != null)
-                SolvilleMenuCard(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(11),
-                  color: const Color(0xFFFFF3E0),
-                  borderColor: const Color(0xFFE65100),
-                  highlighted: true,
-                  radius: 14,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          const SolvilleIconMedallion(
-                            size: 34,
-                            highlighted: true,
-                            backgroundColor: Color(0xFFFFE0B2),
-                            child: Text('⚡', style: TextStyle(fontSize: 18)),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              l10n.marketExpressHeading(
-                                l10n.villagerName(express.villagerName),
-                              ),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w900,
-                                color: SolvilleTheme.timberDark,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            fit: FlexFit.loose,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerRight,
-                              child: SolvilleBadge(
-                                label:
-                                    '⏳ ${l10n.marketExpressTimer(express.remainingSeconds.ceil())}',
-                                color: const Color(0xFFFFE082),
-                                borderColor: const Color(0xFFE65100),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: LinearProgressIndicator(
-                                minHeight: 8,
-                                value: express.requiredCount > 0
-                                    ? (express.deliveredCount /
-                                              express.requiredCount)
-                                          .clamp(0.0, 1.0)
-                                    : 1.0,
-                                backgroundColor: const Color(0x33795548),
-                                valueColor: const AlwaysStoppedAnimation<Color>(
-                                  Color(0xFFE65100),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            fit: FlexFit.loose,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                '${SolvilleCatalog.productEmoji(express.product)} ${express.deliveredCount}/${express.requiredCount}  →  +${express.bonusCoins}☀️${express.bonusTrialSeed != null ? ' +🎁🌱' : ''}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  color: SolvilleTheme.timberDark,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (!express.isCompleted &&
-                              expressBarnCount > 0 &&
-                              !stallFull) ...<Widget>[
-                            const SizedBox(width: 8),
-                            SolvilleButton(
-                              tone: SolvilleButtonTone.emerald,
-                              compact: true,
-                              fontSize: 11.5,
-                              borderRadius: 10,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 5,
-                              ),
-                              label: '+1 🏪',
-                              onPressed: () =>
-                                  controller.stockStallFromBarn(express.product),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
+                _OrderRequestCard(
+                  iconEmoji: '⚡',
+                  heading: l10n.marketExpressHeading(
+                    l10n.villagerName(express.villagerName),
                   ),
+                  product: express.product,
+                  deliveredCount: express.deliveredCount,
+                  requiredCount: express.requiredCount,
+                  isCompleted: express.isCompleted,
+                  statusLabel:
+                      '${SolvilleCatalog.productEmoji(express.product)} ${express.deliveredCount}/${express.requiredCount} → +${express.bonusCoins}☀️${express.bonusTrialSeed != null ? ' +🎁' : ''}',
+                  timerLabel:
+                      '⏳ ${l10n.marketExpressTimer(express.remainingSeconds.ceil())}',
+                  cardColor: const Color(0xFFFFF3E0),
+                  borderColor: const Color(0xFFE65100),
+                  medallionColor: const Color(0xFFFFE0B2),
+                  badgeColor: const Color(0xFFFFE082),
+                  badgeBorderColor: const Color(0xFFE65100),
+                  progressColor: const Color(0xFFE65100),
+                  highlighted: true,
+                  canStockOne:
+                      !express.isCompleted &&
+                      expressBarnCount > 0 &&
+                      !stallFull,
+                  onStockOne: () =>
+                      controller.stockStallFromBarn(express.product),
                 ),
 
               if (market.isRushActive)
                 SolvilleMenuCard(
-                  margin: const EdgeInsets.only(bottom: 10),
+                  margin: const EdgeInsets.only(bottom: 7),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
+                    horizontal: 11,
+                    vertical: 5,
                   ),
                   color: const Color(0xFFFFE082),
                   highlighted: true,
-                  radius: 12,
+                  radius: 11,
                   child: Wrap(
                     spacing: 8,
                     runSpacing: 4,
@@ -196,6 +130,7 @@ class MarketAndBarnModal extends StatelessWidget {
                         '${l10n.hudRushBadge} • ⚡ 1.35×',
                         style: const TextStyle(
                           fontWeight: FontWeight.w900,
+                          fontSize: 12.5,
                           color: SolvilleTheme.timberDark,
                         ),
                       ),
@@ -203,6 +138,7 @@ class MarketAndBarnModal extends StatelessWidget {
                         '⏳ ${l10n.marketExpressTimer(market.rushSecondsRemaining.ceil())}',
                         style: const TextStyle(
                           fontWeight: FontWeight.w900,
+                          fontSize: 12.5,
                           color: SolvilleTheme.timberDark,
                         ),
                       ),
@@ -210,106 +146,38 @@ class MarketAndBarnModal extends StatelessWidget {
                   ),
                 ),
 
-              // Daily Village Request Card
               if (req != null)
-                SolvilleMenuCard(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(11),
-                  color: req.isCompleted
+                _OrderRequestCard(
+                  iconEmoji: req.isCompleted ? '✅' : '💌',
+                  heading: l10n.marketOrderHeading(
+                    l10n.villagerName(req.villagerName),
+                  ),
+                  product: req.product,
+                  deliveredCount: req.deliveredCount,
+                  requiredCount: req.requiredCount,
+                  isCompleted: req.isCompleted,
+                  statusLabel: req.isCompleted
+                      ? '+${req.bonusReward}☀️ ✓'
+                      : '${SolvilleCatalog.productEmoji(req.product)} ${req.deliveredCount}/${req.requiredCount} → +${req.bonusReward}☀️',
+                  cardColor: req.isCompleted
                       ? const Color(0xFFE8F5E9)
                       : const Color(0xFFFFF8E1),
+                  borderColor: req.isCompleted
+                      ? const Color(0xFF43A047)
+                      : null,
+                  medallionColor: req.isCompleted
+                      ? const Color(0xFFC8E6C9)
+                      : SolvilleTheme.warmCream,
+                  badgeColor: req.isCompleted
+                      ? const Color(0xFFC8E6C9)
+                      : const Color(0xFFFFECB3),
+                  badgeBorderColor: const Color(0x66795548),
+                  progressColor: req.isCompleted
+                      ? const Color(0xFF43A047)
+                      : SolvilleTheme.sunGold,
                   highlighted: req.isCompleted,
-                  radius: 14,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          SolvilleIconMedallion(
-                            size: 34,
-                            backgroundColor: req.isCompleted
-                                ? const Color(0xFFC8E6C9)
-                                : SolvilleTheme.warmCream,
-                            child: Text(
-                              req.isCompleted ? '✅' : '💌',
-                              style: const TextStyle(fontSize: 18),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              l10n.marketOrderHeading(
-                                l10n.villagerName(req.villagerName),
-                              ),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: SolvilleTheme.timberDark,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            fit: FlexFit.loose,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerRight,
-                              child: SolvilleBadge(
-                                label: req.isCompleted
-                                    ? '+${req.bonusReward}☀️ ✓'
-                                    : '${SolvilleCatalog.productEmoji(req.product)} ${req.deliveredCount}/${req.requiredCount} → +${req.bonusReward}☀️',
-                                color: req.isCompleted
-                                    ? const Color(0xFFC8E6C9)
-                                    : const Color(0xFFFFECB3),
-                                borderColor: const Color(0x66795548),
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: LinearProgressIndicator(
-                                minHeight: 7,
-                                value: req.requiredCount > 0
-                                    ? (req.deliveredCount / req.requiredCount)
-                                          .clamp(0.0, 1.0)
-                                    : 1.0,
-                                backgroundColor: const Color(0x22795548),
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  req.isCompleted
-                                      ? const Color(0xFF43A047)
-                                      : SolvilleTheme.sunGold,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (!req.isCompleted &&
-                              reqBarnCount > 0 &&
-                              !stallFull) ...<Widget>[
-                            const SizedBox(width: 8),
-                            SolvilleButton(
-                              tone: SolvilleButtonTone.emerald,
-                              compact: true,
-                              fontSize: 11.5,
-                              borderRadius: 10,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 5,
-                              ),
-                              label: '+1 🏪',
-                              onPressed: () =>
-                                  controller.stockStallFromBarn(req.product),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
+                  canStockOne: !req.isCompleted && reqBarnCount > 0 && !stallFull,
+                  onStockOne: () => controller.stockStallFromBarn(req.product),
                 ),
 
               // Pricing Stance Picker
@@ -318,12 +186,13 @@ class MarketAndBarnModal extends StatelessWidget {
                 style: const TextStyle(
                   color: SolvilleTheme.timberDark,
                   fontWeight: FontWeight.w800,
+                  fontSize: 13,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 5),
               Wrap(
                 spacing: 8,
-                runSpacing: 6,
+                runSpacing: 5,
                 children: <Widget>[
                   for (final stance in PricingStance.values)
                     SolvilleChip(
@@ -334,12 +203,12 @@ class MarketAndBarnModal extends StatelessWidget {
                 ],
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 9),
 
               // Stall & Barn Summary
               LayoutBuilder(
                 builder: (context, headerConstraints) {
-                  final canStockHot = hotBarnCount > 0 && !stallFull;
+                  final canStockPriority = priorityBarnCount > 0 && !stallFull;
                   final counterRow = Row(
                     children: <Widget>[
                       const SolvilleIcon(
@@ -357,6 +226,7 @@ class MarketAndBarnModal extends StatelessWidget {
                           style: const TextStyle(
                             color: SolvilleTheme.timberDark,
                             fontWeight: FontWeight.w800,
+                            fontSize: 13,
                           ),
                         ),
                       ),
@@ -379,11 +249,11 @@ class MarketAndBarnModal extends StatelessWidget {
                           tone: SolvilleButtonTone.primary,
                           compact: true,
                           icon: Icons.local_fire_department_rounded,
-                          label: hotBarnCount > 0
-                              ? '${l10n.marketStockHotGoods} ($hotBarnCount)'
+                          label: priorityBarnCount > 0
+                              ? '${l10n.marketStockHotGoods} ($priorityBarnCount)'
                               : l10n.marketStockHotGoods,
-                          onPressed: canStockHot
-                              ? controller.stockAllBoomFromBarn
+                          onPressed: canStockPriority
+                              ? controller.stockAllForActiveOrders
                               : null,
                         )
                       : null;
@@ -402,18 +272,18 @@ class MarketAndBarnModal extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       counterRow,
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 5),
                       Align(alignment: Alignment.centerRight, child: stockHotBtn),
                     ],
                   );
                 },
               ),
               Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 6),
+                padding: const EdgeInsets.only(top: 3, bottom: 5),
                 child: Text(
                   l10n.marketStallFlowHint,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 11.2,
                     fontWeight: FontWeight.w600,
                     color: SolvilleTheme.timberDark.withValues(alpha: 0.78),
                   ),
@@ -431,16 +301,17 @@ class MarketAndBarnModal extends StatelessWidget {
                     : null,
               ),
 
-              const SizedBox(height: 10),
-              const Divider(),
+              const SizedBox(height: 6),
+              const Divider(height: 10),
               Text(
                 l10n.marketTodayPricesHeading,
                 style: const TextStyle(
                   color: SolvilleTheme.timberDark,
                   fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
 
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -659,6 +530,158 @@ class MarketAndBarnModal extends StatelessWidget {
   }
 }
 
+/// Unified compact card used for both Express Orders and Daily Village Requests.
+class _OrderRequestCard extends StatelessWidget {
+  const _OrderRequestCard({
+    required this.iconEmoji,
+    required this.heading,
+    required this.product,
+    required this.deliveredCount,
+    required this.requiredCount,
+    required this.isCompleted,
+    required this.statusLabel,
+    required this.cardColor,
+    required this.medallionColor,
+    required this.badgeColor,
+    required this.badgeBorderColor,
+    required this.progressColor,
+    required this.highlighted,
+    required this.canStockOne,
+    required this.onStockOne,
+    this.borderColor,
+    this.timerLabel,
+  });
+
+  final String iconEmoji;
+  final String heading;
+  final ProductId product;
+  final int deliveredCount;
+  final int requiredCount;
+  final bool isCompleted;
+  final String statusLabel;
+  final Color cardColor;
+  final Color? borderColor;
+  final Color medallionColor;
+  final Color badgeColor;
+  final Color badgeBorderColor;
+  final Color progressColor;
+  final bool highlighted;
+  final bool canStockOne;
+  final VoidCallback onStockOne;
+  final String? timerLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final progressValue = requiredCount > 0
+        ? (deliveredCount / requiredCount).clamp(0.0, 1.0)
+        : 1.0;
+
+    return SolvilleMenuCard(
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      color: cardColor,
+      borderColor: borderColor,
+      highlighted: highlighted,
+      radius: 13,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              SolvilleIconMedallion(
+                size: 30,
+                highlighted: highlighted,
+                backgroundColor: medallionColor,
+                child: Text(iconEmoji, style: const TextStyle(fontSize: 16)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  heading,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    color: SolvilleTheme.timberDark,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                fit: FlexFit.loose,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (timerLabel != null) ...<Widget>[
+                        SolvilleBadge(
+                          label: timerLabel!,
+                          color: badgeColor,
+                          borderColor: badgeBorderColor,
+                          fontSize: 11.5,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                      ],
+                      SolvilleBadge(
+                        label: statusLabel,
+                        color: badgeColor,
+                        borderColor: badgeBorderColor,
+                        fontSize: 11.5,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    minHeight: 6.5,
+                    value: progressValue,
+                    backgroundColor: const Color(0x28795548),
+                    valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+                  ),
+                ),
+              ),
+              if (canStockOne) ...<Widget>[
+                const SizedBox(width: 8),
+                SolvilleButton(
+                  tone: SolvilleButtonTone.emerald,
+                  compact: true,
+                  fontSize: 11.5,
+                  borderRadius: 10,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  label: '+1 🏪',
+                  onPressed: onStockOne,
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Visual 8-slot wooden display counter showing live stocked crates vs empty slots.
 class _StallDisplayStrip extends StatelessWidget {
   const _StallDisplayStrip({
@@ -700,7 +723,7 @@ class _StallDisplayStrip extends StatelessWidget {
         children: <Widget>[
           // Cozy striped stall awning ribbon
           SizedBox(
-            height: 6,
+            height: 5,
             child: Row(
               children: <Widget>[
                 for (var s = 0; s < 12; s++)
@@ -715,7 +738,7 @@ class _StallDisplayStrip extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(6),
             child: Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -740,7 +763,7 @@ class _StallDisplayStrip extends StatelessWidget {
       final price = market.unitPriceFor(product, charmBonus: charmBonus);
 
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -793,8 +816,8 @@ class _StallDisplayStrip extends StatelessWidget {
     }
 
     return Container(
-      width: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      width: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4.5),
       decoration: SolvilleTheme.recessedSlotDecoration(
         radius: 10,
         color: const Color(0xFFDFC9A1),
