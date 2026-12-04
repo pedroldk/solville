@@ -853,29 +853,88 @@ class SolvilleController extends ChangeNotifier {
   }
 
   void stockAllBoomFromBarn() {
-    final hotEntries =
-        _state.barnStock.entries
-            .where((e) {
-              if (e.value <= 0) return false;
-              final t = _state.market.trendFor(e.key);
-              return t == MarketTrend.boom || t == MarketTrend.high;
-            })
-            .toList()
-          ..sort((a, b) {
-            final ta = _state.market.trendFor(a.key) == MarketTrend.boom
-                ? 0
-                : 1;
-            final tb = _state.market.trendFor(b.key) == MarketTrend.boom
-                ? 0
-                : 1;
-            return ta.compareTo(tb);
-          });
+    final plan = <({ProductId product, int maxCount})>[
+      for (final entry in _sortedHotBarnEntries())
+        (product: entry.key, maxCount: entry.value),
+    ];
+    _moveBarnPlanToStall(plan);
+  }
 
+  /// Stocks the Market Stall from Barn inventory in priority order:
+  /// Express Order -> Daily Request -> Boom (+45%) -> High (+20%).
+  void stockAllForActiveOrders() {
+    notifyUserGestureForAudio();
+    final market = _state.market;
+    final stallCounts = <ProductId, int>{};
+    for (final item in market.stallCrates) {
+      stallCounts[item] = (stallCounts[item] ?? 0) + 1;
+    }
+
+    final plannedCounts = <ProductId, int>{};
+    final plan = <({ProductId product, int maxCount})>[];
+
+    void reserveForOrder(ProductId product, int remainingNeeded) {
+      if (remainingNeeded <= 0) return;
+      final onStall = stallCounts[product] ?? 0;
+      final alreadyPlanned = plannedCounts[product] ?? 0;
+      final inBarn = _state.barnStock[product] ?? 0;
+      final availableInBarn = inBarn - alreadyPlanned;
+      final missing = remainingNeeded - onStall - alreadyPlanned;
+      if (missing <= 0 || availableInBarn <= 0) return;
+      final take = missing < availableInBarn ? missing : availableInBarn;
+      plannedCounts[product] = alreadyPlanned + take;
+      plan.add((product: product, maxCount: take));
+    }
+
+    final express = market.expressOrder;
+    if (express != null && !express.isCompleted && !express.isExpired) {
+      reserveForOrder(
+        express.product,
+        express.requiredCount - express.deliveredCount,
+      );
+    }
+
+    final daily = market.dailyRequest;
+    if (daily != null && !daily.isCompleted) {
+      reserveForOrder(
+        daily.product,
+        daily.requiredCount - daily.deliveredCount,
+      );
+    }
+
+    for (final entry in _sortedHotBarnEntries()) {
+      final alreadyPlanned = plannedCounts[entry.key] ?? 0;
+      final remaining = entry.value - alreadyPlanned;
+      if (remaining > 0) {
+        plannedCounts[entry.key] = alreadyPlanned + remaining;
+        plan.add((product: entry.key, maxCount: remaining));
+      }
+    }
+
+    _moveBarnPlanToStall(plan);
+  }
+
+  List<MapEntry<ProductId, int>> _sortedHotBarnEntries() {
+    return _state.barnStock.entries
+        .where((e) {
+          if (e.value <= 0) return false;
+          final t = _state.market.trendFor(e.key);
+          return t == MarketTrend.boom || t == MarketTrend.high;
+        })
+        .toList()
+      ..sort((a, b) {
+        final ta = _state.market.trendFor(a.key) == MarketTrend.boom ? 0 : 1;
+        final tb = _state.market.trendFor(b.key) == MarketTrend.boom ? 0 : 1;
+        return ta.compareTo(tb);
+      });
+  }
+
+  void _moveBarnPlanToStall(List<({ProductId product, int maxCount})> plan) {
     var moved = 0;
-    for (final entry in hotEntries) {
-      for (var i = 0; i < entry.value; i++) {
+    for (final step in plan) {
+      for (var i = 0; i < step.maxCount; i++) {
         final prevLen = _state.market.stallCrates.length;
-        final res = _engine.moveBarnCrateToStall(_state, entry.key);
+        final res = _engine.moveBarnCrateToStall(_state, step.product);
         _setState(res.state);
         _dispatchEvents(res.events);
         if (_state.market.stallCrates.length == prevLen) {

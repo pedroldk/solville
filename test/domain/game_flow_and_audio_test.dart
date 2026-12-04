@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:solville/data/repositories/save_game_repository.dart';
 import 'package:solville/data/services/cozy_sound_service.dart';
 import 'package:solville/domain/models/catalog.dart';
 import 'package:solville/domain/models/game_state.dart';
@@ -246,6 +247,86 @@ void main() {
       controller.purchaseUpgrade(UpgradeTrack.crateStacker);
       expect(controller.lastCoinDelta, equals(-90));
       expect(controller.coinDeltaEpoch, equals(epochBefore + 2));
+
+      // Public audio bridge helpers execute cleanly under silentPlatformOutput
+      controller.playUiTap();
+      controller.playModalChime(opening: true);
+      controller.playModalChime(opening: false);
+    });
+
+    test('stockAllForActiveOrders prioritizes Express -> Daily -> Boom -> High from Barn', () async {
+      final seeded = FarmSimulationEngine(random: math.Random(9))
+          .createNewGame()
+          .copyWith(
+            barnStock: const <ProductId, int>{
+              ProductId.strawberry: 2, // Express needs 1 (1 already on stall)
+              ProductId.carrot: 2, // Daily needs 2
+              ProductId.pumpkin: 2, // Boom
+              ProductId.corn: 2, // High
+              ProductId.tomato: 3, // Steady (should NOT be stocked)
+            },
+            market: MarketState(
+              trends: const <ProductId, MarketTrend>{
+                ProductId.strawberry: MarketTrend.steady,
+                ProductId.carrot: MarketTrend.steady,
+                ProductId.pumpkin: MarketTrend.boom,
+                ProductId.corn: MarketTrend.high,
+                ProductId.tomato: MarketTrend.steady,
+              },
+              stallCrates: const <ProductId>[ProductId.strawberry],
+              expressOrder: const ExpressOrder(
+                villagerName: 'Baker Mateo',
+                villagerVariant: 0,
+                product: ProductId.strawberry,
+                requiredCount: 2,
+                deliveredCount: 0,
+                remainingSeconds: 40,
+                totalSeconds: 60,
+                bonusCoins: 35,
+              ),
+              dailyRequest: const VillageRequest(
+                villagerName: 'Chef Lin',
+                product: ProductId.carrot,
+                requiredCount: 2,
+                deliveredCount: 0,
+                bonusReward: 20,
+              ),
+            ),
+          );
+
+      await SaveGameRepository().saveGame(seeded);
+
+      final controller = SolvilleController(
+        soundService: CozySoundService(silentPlatformOutput: true),
+      );
+      await controller.initialize();
+      addTearDown(controller.dispose);
+
+      expect(controller.state.barnStock[ProductId.pumpkin], equals(2));
+
+      controller.stockAllForActiveOrders();
+
+      // Stall started with 1 strawberry (max 8 slots -> 7 slots filled in priority order):
+      // 1 strawberry (for Express 2-1=1), 2 carrots (Daily), 2 pumpkins (Boom), 2 corn (High) = 8 total.
+      expect(
+        controller.state.market.stallCrates,
+        equals(const <ProductId>[
+          ProductId.strawberry,
+          ProductId.strawberry,
+          ProductId.carrot,
+          ProductId.carrot,
+          ProductId.pumpkin,
+          ProductId.pumpkin,
+          ProductId.corn,
+          ProductId.corn,
+        ]),
+      );
+      // 1 strawberry & 3 steady tomatoes stay safely in the Barn
+      expect(controller.state.barnStock[ProductId.strawberry], equals(1));
+      expect(controller.state.barnStock[ProductId.tomato], equals(3));
+      expect(controller.state.barnStock.containsKey(ProductId.carrot), isFalse);
+      expect(controller.state.barnStock.containsKey(ProductId.pumpkin), isFalse);
+      expect(controller.state.barnStock.containsKey(ProductId.corn), isFalse);
     });
   });
 
