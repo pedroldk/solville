@@ -598,6 +598,18 @@ class SolvilleController extends ChangeNotifier {
     }
   }
 
+  /// Soft wooden UI click for HUD buttons, tabs & chips (honors SFX settings).
+  void playUiTap() {
+    notifyUserGestureForAudio();
+    unawaited(_sound.playUiTap());
+  }
+
+  /// Airy open/close accent for modals & panels (honors SFX settings).
+  void playModalChime({required bool opening}) {
+    notifyUserGestureForAudio();
+    unawaited(_sound.playModalChime(opening: opening));
+  }
+
   /// Cancels only the most recently queued task cleanly without wiping the queue.
   void undoLastQueuedAction() {
     notifyUserGestureForAudio();
