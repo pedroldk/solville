@@ -47,22 +47,22 @@ class DayStatsModal extends StatelessWidget {
           ),
           title: l10n.dayStatsTitle(state.day),
           maxWidth: 460,
-          maxHeight: 560,
+          maxHeight: 640,
           shrinkWrap: true,
           footer: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+            padding: const EdgeInsets.fromLTRB(18, 6, 18, 11),
             child: SolvilleButton(
               tone: SolvilleButtonTone.emerald,
               expand: true,
               fontSize: 15.0,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               label: l10n.dayStatsContinueBtn(state.day),
               onPressed: () => Navigator.of(context).pop(),
             ),
           ),
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 10),
             children: <Widget>[
               Text(
                 l10n.dayStatsSubtitle(completedDay),
@@ -73,7 +73,7 @@ class DayStatsModal extends StatelessWidget {
                   fontSize: 13.5,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 5),
               Center(
                 child: SolvilleBadge(
                   label: l10n.weatherLabel(state.weather),
@@ -86,11 +86,11 @@ class DayStatsModal extends StatelessWidget {
                   fontSize: 12,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
-                    vertical: 4,
+                    vertical: 3.5,
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               // Celebratory sunrise shimmer award banner
               TweenAnimationBuilder<double>(
                 tween: Tween<double>(begin: 0.0, end: 1.0),
@@ -158,7 +158,7 @@ class DayStatsModal extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final twoCol = constraints.maxWidth >= 250;
@@ -212,7 +212,7 @@ class DayStatsModal extends StatelessWidget {
                 },
               ),
               if (boomProducts.isNotEmpty || hasDailyReq) ...<Widget>[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 SolvilleMenuCard(
                   color: const Color(0xFFFFF3E0),
                   borderColor: const Color(0xFFE65100),
@@ -220,7 +220,7 @@ class DayStatsModal extends StatelessWidget {
                   radius: 14,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
-                    vertical: 7,
+                    vertical: 6,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -248,7 +248,7 @@ class DayStatsModal extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 5),
                       Wrap(
                         spacing: 6,
                         runSpacing: 5,
@@ -288,7 +288,7 @@ class DayStatsModal extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
