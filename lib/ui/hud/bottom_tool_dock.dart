@@ -6,7 +6,6 @@ import '../../domain/models/catalog.dart';
 import '../../domain/models/game_state.dart';
 import '../../domain/models/market_state.dart';
 import '../../domain/models/tile_state.dart';
-import '../../domain/simulation/farm_simulation_engine.dart';
 import '../../game/solville_game.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/solville_l10n_extensions.dart';
@@ -143,6 +142,15 @@ class _BottomToolDockState extends State<BottomToolDock> {
                         ),
                       ),
                       const SizedBox(width: 8),
+                      SolvilleIconButton(
+                        tone: SolvilleButtonTone.cream,
+                        icon: Icons.undo_rounded,
+                        size: isCompact ? 25 : 27,
+                        iconSize: isCompact ? 14 : 15,
+                        borderRadius: 9,
+                        onPressed: controller.undoLastQueuedAction,
+                      ),
+                      const SizedBox(width: 5),
                       SolvilleButton(
                         label: l10n.dockClear,
                         tone: SolvilleButtonTone.coral,
@@ -259,9 +267,29 @@ class _BottomToolDockState extends State<BottomToolDock> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-          decoration: SolvilleTheme.hudBarDecoration(radius: 20),
+          decoration: isSweepSelected
+              ? SolvilleTheme.hudBarDecoration(radius: 20).copyWith(
+                  border: Border.all(
+                    color: const Color(0xFF2E7D32),
+                    width: 2.2,
+                  ),
+                  boxShadow: const <BoxShadow>[
+                    BoxShadow(
+                      color: Color(0xFF1B5E20),
+                      offset: Offset(0, 3),
+                      blurRadius: 0,
+                    ),
+                    BoxShadow(
+                      color: Color(0x6643A047),
+                      blurRadius: 10,
+                      spreadRadius: 1.5,
+                    ),
+                  ],
+                )
+              : SolvilleTheme.hudBarDecoration(radius: 20),
           child: Row(
             children: <Widget>[
               Expanded(
@@ -333,7 +361,10 @@ class _BottomToolDockState extends State<BottomToolDock> {
                     customIcon: SolvilleIcon(kind: manualIconKind, size: 18),
                     label: manualLabel,
                     selected: isManualSelected,
-                    onTap: () => _toggleTray(_ActiveTray.tools),
+                    onTap: () {
+                      controller.playUiTap();
+                      _toggleTray(_ActiveTray.tools);
+                    },
                   ),
                   isSelected: isManualSelected,
                 ),
@@ -465,7 +496,10 @@ class _ManualToolsTray extends StatelessWidget {
                     tooltip: MaterialLocalizations.of(
                       context,
                     ).closeButtonTooltip,
-                    onPressed: onClose,
+                    onPressed: () {
+                      controller.playUiTap();
+                      onClose();
+                    },
                   ),
                 ],
               ),
@@ -505,6 +539,7 @@ class _ManualToolsTray extends StatelessWidget {
                         ),
                         fontSize: 11.5,
                         onTap: () {
+                          controller.playUiTap();
                           controller.queueAllReadyHarvests();
                           onClose();
                         },
@@ -521,6 +556,7 @@ class _ManualToolsTray extends StatelessWidget {
                         ),
                         fontSize: 11.5,
                         onTap: () {
+                          controller.playUiTap();
                           controller.queueAllThirstyPlots();
                           onClose();
                         },
@@ -661,7 +697,10 @@ class _SeedSelectorStrip extends StatelessWidget {
                     tooltip: MaterialLocalizations.of(
                       context,
                     ).closeButtonTooltip,
-                    onPressed: onCloseTray,
+                    onPressed: () {
+                      controller.playUiTap();
+                      onCloseTray();
+                    },
                   ),
                 ],
               ),
@@ -798,7 +837,10 @@ class _BuildSelectorStrip extends StatelessWidget {
                     tooltip: MaterialLocalizations.of(
                       context,
                     ).closeButtonTooltip,
-                    onPressed: onCloseTray,
+                    onPressed: () {
+                      controller.playUiTap();
+                      onCloseTray();
+                    },
                   ),
                 ],
               ),
@@ -1098,22 +1140,22 @@ class _ToolSlotButtonState extends State<_ToolSlotButton> {
                       if (widget.cornerBadge != null &&
                           widget.cornerBadge!.isNotEmpty)
                         Positioned(
-                          top: -4,
-                          right: -1,
+                          top: 1.5,
+                          right: 2,
                           child: IgnorePointer(
                             child: Container(
-                              padding: const EdgeInsets.all(2),
+                              padding: const EdgeInsets.all(1.5),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFFF3E0),
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: const Color(0xFFE65100),
-                                  width: 1.1,
+                                  width: 1.0,
                                 ),
                                 boxShadow: const <BoxShadow>[
                                   BoxShadow(
-                                    color: Color(0x33261412),
-                                    blurRadius: 2,
+                                    color: Color(0x28261412),
+                                    blurRadius: 1.5,
                                     offset: Offset(0, 1),
                                   ),
                                 ],
@@ -1121,7 +1163,7 @@ class _ToolSlotButtonState extends State<_ToolSlotButton> {
                               child: Text(
                                 widget.cornerBadge!,
                                 style: const TextStyle(
-                                  fontSize: 9.0,
+                                  fontSize: 8.5,
                                   height: 1.0,
                                 ),
                               ),
@@ -1193,13 +1235,25 @@ class _QuickActionStrip extends StatelessWidget {
     final fontSize = isCompact ? 11.5 : 12.0;
     final emojiSize = isCompact ? 12.5 : 13.5;
 
+    final carriedEmojis = state.farmer.carriedCrates
+        .map(SolvilleCatalog.productEmoji)
+        .take(3)
+        .join('');
+    final carriedSuffix = carriedCount > 3 ? '…' : '';
+    final sellVerb = l10n.spotlightSell
+        .replaceFirst('👇 ', '')
+        .replaceFirst(' 🏪', '');
+    final harvestWord = l10n.spotlightHarvest
+        .replaceFirst('👇 ', '')
+        .replaceFirst(' 🍅', '');
+
     final pills = <Widget>[
       if (showSellQuick)
         SolvillePillButton(
           emoji: '🏪',
           label: isCompact
-              ? '×$carriedCount'
-              : '${l10n.spotlightSell.replaceFirst('👇 ', '').replaceFirst(' 🏪', '')} ×$carriedCount',
+              ? '$carriedEmojis$carriedSuffix ×$carriedCount'
+              : '$sellVerb $carriedEmojis$carriedSuffix ×$carriedCount',
           tooltip: l10n.spotlightSell,
           highlighted: true,
           backgroundColor: const Color(0xFFFFE082),
@@ -1207,32 +1261,37 @@ class _QuickActionStrip extends StatelessWidget {
           padding: pad,
           fontSize: fontSize,
           emojiSize: emojiSize,
-          onTap: () =>
-              controller.handleTileTap(FarmSimulationEngine.marketStallPos),
+          onTap: controller.deliverCarriedCratesToStall,
         ),
       if (showHarvestQuick)
         SolvillePillButton(
           emoji: '🌾',
-          label: l10n.dockHarvestRipe(readyHarvests),
+          label: '$harvestWord ${l10n.dockHarvestRipe(readyHarvests)}',
           tooltip: l10n.adaptiveHarvestRipeTooltip(isMobile: isMobile),
           backgroundColor: const Color(0xFFE8F5E9),
           borderRadius: 14,
           padding: pad,
           fontSize: fontSize,
           emojiSize: emojiSize,
-          onTap: controller.queueAllReadyHarvests,
+          onTap: () {
+            controller.playUiTap();
+            controller.queueAllReadyHarvests();
+          },
         ),
       if (showWaterQuick)
         SolvillePillButton(
           emoji: '💧',
-          label: l10n.dockWaterDry(thirstyPlots),
+          label: '${l10n.toolWater} ${l10n.dockWaterDry(thirstyPlots)}',
           tooltip: l10n.dockWaterDryTooltip,
           backgroundColor: const Color(0xFFE1F5FE),
           borderRadius: 14,
           padding: pad,
           fontSize: fontSize,
           emojiSize: emojiSize,
-          onTap: controller.queueAllThirstyPlots,
+          onTap: () {
+            controller.playUiTap();
+            controller.queueAllThirstyPlots();
+          },
         ),
     ];
 

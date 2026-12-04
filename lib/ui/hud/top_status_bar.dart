@@ -271,7 +271,6 @@ class TopStatusBar extends StatelessWidget {
                     emojiSize: pillEmojiSize,
                     onTap: onToggleJournal!,
                   ),
-          if (isMobile) dayWeatherPill,
           _focusWrap(
             SolvillePillButton(
               emoji: '🏆',
@@ -384,8 +383,7 @@ class TopStatusBar extends StatelessWidget {
                 radius: isMobile ? 16 : 22,
               ),
               child: isMobile
-                  ? SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                  ? _MobileScrollWithFade(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: _withHorizontalSpacing(
@@ -425,6 +423,132 @@ class TopStatusBar extends StatelessWidget {
       result.add(children[i]);
     }
     return result;
+  }
+}
+
+class _MobileScrollWithFade extends StatefulWidget {
+  const _MobileScrollWithFade({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_MobileScrollWithFade> createState() => _MobileScrollWithFadeState();
+}
+
+class _MobileScrollWithFadeState extends State<_MobileScrollWithFade> {
+  final ScrollController _scrollController = ScrollController();
+  bool _showLeftFade = false;
+  bool _showRightFade = false;
+  bool _syncScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleSync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MobileScrollWithFade oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scheduleSync();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scheduleSync() {
+    if (_syncScheduled) return;
+    _syncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncScheduled = false;
+      _syncFades();
+    });
+  }
+
+  void _syncFades() {
+    if (!mounted || !_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    final showLeft = pos.pixels > 4.0;
+    final showRight = pos.maxScrollExtent - pos.pixels > 4.0;
+    if (showLeft != _showLeftFade || showRight != _showRightFade) {
+      setState(() {
+        _showLeftFade = showLeft;
+        _showRightFade = showRight;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: <Widget>[
+        NotificationListener<ScrollNotification>(
+          onNotification: (_) {
+            _syncFades();
+            return false;
+          },
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (_) {
+              _scheduleSync();
+              return false;
+            },
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              scrollDirection: Axis.horizontal,
+              child: widget.child,
+            ),
+          ),
+        ),
+        if (_showLeftFade)
+          const Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 16,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: <Color>[Color(0xF0FFF4D6), Color(0x00FFF4D6)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (_showRightFade)
+          const Positioned(
+            right: 0,
+            top: 0,
+            bottom: 0,
+            width: 22,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerRight,
+                    end: Alignment.centerLeft,
+                    colors: <Color>[Color(0xF5FFF3D0), Color(0x00FFF3D0)],
+                  ),
+                ),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 14,
+                    color: Color(0xBB6D442B),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
 

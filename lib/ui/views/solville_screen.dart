@@ -156,7 +156,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
 
   void _openShopTab(int initialTab) {
     _dismissTray();
-    widget.controller.notifyUserGestureForAudio();
+    widget.controller.playModalChime(opening: true);
     showDialog<void>(
       context: context,
       barrierColor: const Color(0x7A24160E),
@@ -164,64 +164,82 @@ class _SolvilleScreenState extends State<SolvilleScreen>
         controller: widget.controller,
         initialTab: initialTab,
       ),
-    );
+    ).whenComplete(() {
+      if (!mounted) return;
+      widget.controller.playModalChime(opening: false);
+    });
   }
 
   void _openMarket() {
     _dismissTray();
-    widget.controller.notifyUserGestureForAudio();
+    widget.controller.playModalChime(opening: true);
     showDialog<void>(
       context: context,
       barrierColor: const Color(0x7A24160E),
       builder: (_) => MarketAndBarnModal(controller: widget.controller),
-    );
+    ).whenComplete(() {
+      if (!mounted) return;
+      widget.controller.playModalChime(opening: false);
+    });
   }
 
   void _openTrophies() {
     _dismissTray();
-    widget.controller.notifyUserGestureForAudio();
+    widget.controller.playModalChime(opening: true);
     showDialog<void>(
       context: context,
       barrierColor: const Color(0x7A24160E),
       builder: (_) => TrophyCabinetModal(controller: widget.controller),
-    );
+    ).whenComplete(() {
+      if (!mounted) return;
+      widget.controller.playModalChime(opening: false);
+    });
   }
 
   void _openAudioAndHomestead() {
     _dismissTray();
-    widget.controller.notifyUserGestureForAudio();
+    widget.controller.playModalChime(opening: true);
     showDialog<void>(
       context: context,
       barrierColor: const Color(0x7A24160E),
       builder: (_) => HomesteadAndAudioModal(controller: widget.controller),
-    );
+    ).whenComplete(() {
+      if (!mounted) return;
+      widget.controller.playModalChime(opening: false);
+    });
   }
 
   void _openHelp() {
     _dismissTray();
-    widget.controller.notifyUserGestureForAudio();
+    widget.controller.playModalChime(opening: true);
     showDialog<void>(
       context: context,
       barrierColor: const Color(0x7A24160E),
       builder: (_) => HelpAndControlsModal(controller: widget.controller),
-    );
+    ).whenComplete(() {
+      if (!mounted) return;
+      widget.controller.playModalChime(opening: false);
+    });
   }
 
   void _openSunPass() {
     _dismissTray();
-    widget.controller.notifyUserGestureForAudio();
+    widget.controller.playModalChime(opening: true);
     showDialog<void>(
       context: context,
       barrierColor: const Color(0x7A24160E),
       builder: (_) => SunPassModal(controller: widget.controller),
-    );
+    ).whenComplete(() {
+      if (!mounted) return;
+      widget.controller.playModalChime(opening: false);
+    });
   }
 
   void _openDayStats() {
     if (!mounted || _isDayStatsOpen) return;
     _dismissTray();
     _isDayStatsOpen = true;
-    widget.controller.notifyUserGestureForAudio();
+    widget.controller.playModalChime(opening: true);
     final wasAlreadyPaused = widget.controller.isPaused;
     if (!wasAlreadyPaused) {
       widget.controller.togglePause();
@@ -233,6 +251,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
     ).whenComplete(() {
       if (!mounted) return;
       _isDayStatsOpen = false;
+      widget.controller.playModalChime(opening: false);
       if (!wasAlreadyPaused && widget.controller.isPaused) {
         widget.controller.togglePause();
       }
@@ -660,7 +679,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
                       if (state.comboStreak >= 2)
                         _ComboStreakBadge(
                           streak: state.comboStreak,
-                          timerFraction: (state.comboTimer / 7.0).clamp(
+                          timerFraction: (state.comboTimer / 8.5).clamp(
                             0.0,
                             1.0,
                           ),
