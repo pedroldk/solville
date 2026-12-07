@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../data/services/family_preferences_service.dart';
 import '../../domain/models/catalog.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/community_l10n.dart';
 import '../../l10n/solville_l10n_extensions.dart';
 import '../theme/solville_theme.dart';
 import '../view_models/solville_controller.dart';
 import '../widgets/solville_buttons.dart';
 import '../widgets/solville_dialog_shell.dart';
 import '../widgets/solville_icons.dart';
+import 'feedback_modal.dart';
+import 'share_postcard_modal.dart';
 
 /// Cozy Soundscape & Sunlit Homestead modal (opened from the top Audio button
 /// or by tapping the Farmhouse in the 2.5D isometric diorama).
@@ -336,6 +340,204 @@ class HomesteadAndAudioModal extends StatelessWidget {
                             fontSize: 12,
                             onTap: () => controller.setAppLocale(loc),
                           ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // 4. Cozy Family Mode, Kid-Safe Farm Name & Community Card
+              SolvilleMenuCard(
+                color: const Color(0xFFEAF7EB),
+                borderColor: controller.familyModeEnabled
+                    ? const Color(0xFF43A047)
+                    : null,
+                highlighted: controller.familyModeEnabled,
+                radius: 16,
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        const SolvilleIconMedallion(
+                          size: 32,
+                          backgroundColor: Color(0xFFC8E6C9),
+                          child: Text('👨‍👩‍👧‍👦', style: TextStyle(fontSize: 16)),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            l10n.familyModeHeading,
+                            style: const TextStyle(
+                              color: SolvilleTheme.timberDark,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      activeTrackColor: SolvilleTheme.meadowGreen,
+                      title: Text(
+                        l10n.familyModeToggleTitle,
+                        style: const TextStyle(
+                          color: SolvilleTheme.timberDark,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                      subtitle: Text(
+                        l10n.familyModeToggleSubtitle,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: SolvilleTheme.timberDark.withValues(alpha: 0.78),
+                        ),
+                      ),
+                      value: controller.familyModeEnabled,
+                      onChanged: controller.setFamilyMode,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.familyFarmNameHeading,
+                      style: const TextStyle(
+                        color: SolvilleTheme.timberDark,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: <Widget>[
+                        for (
+                          var i = 0;
+                          i < FamilyPreferencesService.farmNameCount;
+                          i++
+                        )
+                          SolvilleChip(
+                            selected: controller.familyFarmNameIndex == i,
+                            selectedTone: SolvilleButtonTone.emerald,
+                            label: l10n.familyFarmNamePreset(i),
+                            fontSize: 11.5,
+                            onTap: () => controller.setFamilyFarmName(i),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: controller.toggleDailyFamilyActivity,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: SolvilleTheme.recessedSlotDecoration(
+                          radius: 12,
+                          color: controller.isDailyFamilyActivityCompleted
+                              ? const Color(0xFFDCEFD8)
+                              : const Color(0xFFF6EAD0),
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Text(
+                              controller.isDailyFamilyActivityCompleted
+                                  ? '✅'
+                                  : '🌱',
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    l10n.familyTogetherHeading,
+                                    style: const TextStyle(
+                                      color: SolvilleTheme.timberDark,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    l10n.familyTogetherPrompt(
+                                      controller.dailyFamilyActivityPromptIndex,
+                                    ),
+                                    style: TextStyle(
+                                      color: SolvilleTheme.timberDark.withValues(
+                                        alpha: 0.82,
+                                      ),
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            SolvilleBadge(
+                              label: controller.isDailyFamilyActivityCompleted
+                                  ? l10n.familyTogetherDoneLabel
+                                  : l10n.familyTogetherTapHint,
+                              color: controller.isDailyFamilyActivityCompleted
+                                  ? const Color(0xFFE8F5E9)
+                                  : SolvilleTheme.parchment,
+                              borderColor:
+                                  controller.isDailyFamilyActivityCompleted
+                                  ? const Color(0xFF43A047)
+                                  : const Color(0x78795548),
+                              fontSize: 10.5,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.end,
+                      children: <Widget>[
+                        SolvilleButton(
+                          tone: SolvilleButtonTone.sky,
+                          compact: true,
+                          icon: Icons.share_rounded,
+                          label: l10n.communitySharePostcardBtn,
+                          onPressed: () {
+                            controller.playModalChime(opening: true);
+                            showDialog<void>(
+                              context: context,
+                              barrierColor: const Color(0x7A24160E),
+                              builder: (_) => SharePostcardModal(
+                                controller: controller,
+                              ),
+                            );
+                          },
+                        ),
+                        SolvilleButton(
+                          tone: SolvilleButtonTone.amber,
+                          compact: true,
+                          icon: Icons.mail_outline_rounded,
+                          label: l10n.communitySendFeedbackBtn,
+                          onPressed: () {
+                            controller.playModalChime(opening: true);
+                            showDialog<void>(
+                              context: context,
+                              barrierColor: const Color(0x7A24160E),
+                              builder: (_) => FeedbackModal(
+                                controller: controller,
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ],

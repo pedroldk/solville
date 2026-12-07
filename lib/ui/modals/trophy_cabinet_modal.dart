@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../domain/models/catalog.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/community_l10n.dart';
 import '../../l10n/solville_l10n_extensions.dart';
 import '../theme/solville_theme.dart';
 import '../view_models/solville_controller.dart';
 import '../widgets/solville_buttons.dart';
 import '../widgets/solville_dialog_shell.dart';
 import '../widgets/solville_icons.dart';
+import 'share_postcard_modal.dart';
 
 /// Displays all 12 Alice Greenfingers-inspired Milestone Trophies and Steam
 /// Achievement synchronization status.
@@ -59,6 +61,31 @@ class TrophyCabinetModal extends StatelessWidget {
                 ? const Color(0xFF43A047)
                 : const Color(0x78795548),
             fontSize: 11.5,
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                SolvilleButton(
+                  tone: SolvilleButtonTone.amber,
+                  compact: true,
+                  icon: Icons.share_rounded,
+                  label: l10n.communityShareTrophiesBtn,
+                  onPressed: () {
+                    controller.playModalChime(opening: true);
+                    showDialog<void>(
+                      context: context,
+                      barrierColor: const Color(0x7A24160E),
+                      builder: (_) => SharePostcardModal(
+                        controller: controller,
+                        initialMode: SharePostcardMode.trophyShowcase,
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
           child: Column(
             children: <Widget>[

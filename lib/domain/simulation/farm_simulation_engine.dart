@@ -127,6 +127,7 @@ class FarmSimulationEngine {
     GameState state,
     double dt, {
     bool isSunPassActive = true,
+    bool familyMode = false,
   }) {
     final safeDt = dt.clamp(0.0, 0.25);
     if (safeDt <= 0.0) {
@@ -159,9 +160,22 @@ class FarmSimulationEngine {
       safeDt,
       events,
       isSunPassActive: isSunPassActive,
+      familyMode: familyMode,
     );
 
     // 3. Townsfolk purchases, Village Rush & timed Express Orders
+    // In Cozy Family Mode, Express Orders count down 40% slower (0.60x rate)
+    // so parents and kids have an unhurried window to fulfill them together.
+    if (familyMode && current.market.expressOrder != null) {
+      final express = current.market.expressOrder!;
+      current = current.copyWith(
+        market: current.market.copyWith(
+          expressOrder: express.copyWith(
+            remainingSeconds: express.remainingSeconds + safeDt * 0.40,
+          ),
+        ),
+      );
+    }
     current = MarketSimulator.tickMarketStallSales(
       current,
       safeDt,
@@ -1314,6 +1328,7 @@ class FarmSimulationEngine {
     double dt,
     List<SimEvent> events, {
     required bool isSunPassActive,
+    required bool familyMode,
   }) {
     final size = state.gridSize;
     final totalCells = size * size;
@@ -1401,7 +1416,8 @@ class FarmSimulationEngine {
                 ? SolvilleCatalog.crops[tile.crop!.cropId]
                 : null;
             final baseDrain = cropDef?.waterDrainPerSec ?? 0.003;
-            final drainFactor = tile.fertilized ? 0.70 : 1.0;
+            final drainFactor =
+                (tile.fertilized ? 0.70 : 1.0) * (familyMode ? 0.55 : 1.0);
             moisture = (moisture - baseDrain * drainFactor * dt).clamp(
               0.0,
               1.0,

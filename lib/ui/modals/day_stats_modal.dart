@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import '../../domain/models/catalog.dart';
 import '../../domain/models/market_state.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/community_l10n.dart';
 import '../../l10n/solville_l10n_extensions.dart';
 import '../theme/solville_theme.dart';
 import '../view_models/solville_controller.dart';
 import '../widgets/solville_buttons.dart';
 import '../widgets/solville_dialog_shell.dart';
 import '../widgets/solville_icons.dart';
+import 'share_postcard_modal.dart';
 
 /// Playful, kid-friendly End-of-Day Stats modal showing the new Day number,
 /// current piggy-bank Sols, harvest totals, funny farm award, and today's Market Boom forecast.
@@ -51,13 +53,54 @@ class DayStatsModal extends StatelessWidget {
           shrinkWrap: true,
           footer: Padding(
             padding: const EdgeInsets.fromLTRB(18, 6, 18, 11),
-            child: SolvilleButton(
-              tone: SolvilleButtonTone.emerald,
-              expand: true,
-              fontSize: 15.0,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              label: l10n.dayStatsContinueBtn(state.day),
-              onPressed: () => Navigator.of(context).pop(),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final shareBtn = SolvilleButton(
+                  tone: SolvilleButtonTone.sky,
+                  compact: true,
+                  icon: Icons.share_rounded,
+                  label: l10n.communityShareDayRecapBtn,
+                  onPressed: () {
+                    controller.playModalChime(opening: true);
+                    showDialog<void>(
+                      context: context,
+                      barrierColor: const Color(0x7A24160E),
+                      builder: (_) => SharePostcardModal(
+                        controller: controller,
+                      ),
+                    );
+                  },
+                );
+                final continueBtn = SolvilleButton(
+                  tone: SolvilleButtonTone.emerald,
+                  expand: true,
+                  fontSize: 15.0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  label: l10n.dayStatsContinueBtn(state.day),
+                  onPressed: () => Navigator.of(context).pop(),
+                );
+                if (constraints.maxWidth < 300) {
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      shareBtn,
+                      const SizedBox(height: 6),
+                      continueBtn,
+                    ],
+                  );
+                }
+                return Row(
+                  children: <Widget>[
+                    shareBtn,
+                    const SizedBox(width: 8),
+                    Expanded(child: continueBtn),
+                  ],
+                );
+              },
             ),
           ),
           child: ListView(
@@ -305,6 +348,77 @@ class DayStatsModal extends StatelessWidget {
                     color: SolvilleTheme.timberDark,
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: controller.toggleDailyFamilyActivity,
+                child: SolvilleMenuCard(
+                  color: controller.isDailyFamilyActivityCompleted
+                      ? const Color(0xFFE8F5E9)
+                      : const Color(0xFFF3FAEF),
+                  borderColor: controller.isDailyFamilyActivityCompleted
+                      ? const Color(0xFF43A047)
+                      : null,
+                  radius: 14,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Text(
+                        controller.isDailyFamilyActivityCompleted
+                            ? '✅'
+                            : '👨‍👩‍👧‍👦',
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              l10n.familyTogetherHeading,
+                              style: const TextStyle(
+                                color: SolvilleTheme.timberDark,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                              ),
+                            ),
+                            Text(
+                              l10n.familyTogetherPrompt(
+                                controller.dailyFamilyActivityPromptIndex,
+                              ),
+                              style: TextStyle(
+                                color: SolvilleTheme.timberDark.withValues(
+                                  alpha: 0.82,
+                                ),
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: SolvilleBadge(
+                          label: controller.isDailyFamilyActivityCompleted
+                              ? l10n.familyTogetherDoneLabel
+                              : l10n.familyTogetherTapHint,
+                          color: controller.isDailyFamilyActivityCompleted
+                              ? const Color(0xFFC8E6C9)
+                              : SolvilleTheme.parchment,
+                          borderColor: controller.isDailyFamilyActivityCompleted
+                              ? const Color(0xFF43A047)
+                              : const Color(0x78795548),
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart' show Locale, VoidCallback;
 
 import '../../data/repositories/save_game_repository.dart';
 import '../../data/services/cozy_sound_service.dart';
+import '../../data/services/family_preferences_service.dart';
 import '../../data/services/monetization_service.dart';
 import '../../data/services/platform_achievement_service.dart';
 import '../../domain/models/catalog.dart';
@@ -47,6 +48,7 @@ class SolvilleController extends ChangeNotifier {
     CozySoundService? soundService,
     PlatformAchievementService? achievementService,
     MonetizationService? monetizationService,
+    FamilyPreferencesService? familyPreferencesService,
     EntitlementState? initialEntitlements,
     DateTime Function()? clock,
   }) : _engine = engine ?? FarmSimulationEngine(),
@@ -54,6 +56,8 @@ class SolvilleController extends ChangeNotifier {
        _sound = soundService ?? CozySoundService(),
        _achievements = achievementService ?? PlatformAchievementService(),
        _monetization = monetizationService ?? MonetizationService(),
+       _familyPrefsService =
+           familyPreferencesService ?? FamilyPreferencesService(),
        _entitlements = initialEntitlements ?? const EntitlementState(),
        _hasExplicitInitialEntitlements = initialEntitlements != null,
        _clock = clock ?? DateTime.now {
@@ -65,6 +69,7 @@ class SolvilleController extends ChangeNotifier {
   final CozySoundService _sound;
   final PlatformAchievementService _achievements;
   final MonetizationService _monetization;
+  final FamilyPreferencesService _familyPrefsService;
   final bool _hasExplicitInitialEntitlements;
   final DateTime Function() _clock;
 
@@ -169,6 +174,14 @@ class SolvilleController extends ChangeNotifier {
   double get bgmVolume => _sound.bgmVolume;
   bool get isSteamActive => _achievements.isSteamActive;
 
+  FamilyPreferences _familyPrefs = const FamilyPreferences();
+  bool get familyModeEnabled => _familyPrefs.familyModeEnabled;
+  int get familyFarmNameIndex => _familyPrefs.familyFarmNameIndex;
+  bool get isDailyFamilyActivityCompleted =>
+      _familyPrefs.isDailyActivityCompletedForDay(_state.day);
+  int get dailyFamilyActivityPromptIndex =>
+      FamilyPreferencesService.dailyActivityPromptIndex(_state.day);
+
   double _hudRefreshAccumulator = 0.0;
   double _autoSaveAccumulator = 0.0;
   double _steamCallbackAccumulator = 0.0;
@@ -229,6 +242,8 @@ class SolvilleController extends ChangeNotifier {
       await _saveRepo.loadLocaleCode(),
     );
 
+    _familyPrefs = await _familyPrefsService.load();
+
     final loaded = await _saveRepo.loadSave();
     if (loaded != null) {
       _state = _engine.ensureMinimumIslandSize(loaded);
@@ -257,6 +272,31 @@ class SolvilleController extends ChangeNotifier {
     if (_appLocale == locale) return;
     _appLocale = locale;
     await _saveRepo.saveLocaleCode(SolvilleLocaleHelper.toStorageCode(locale));
+    notifyListeners();
+  }
+
+  Future<void> setFamilyMode(bool enabled) async {
+    if (_familyPrefs.familyModeEnabled == enabled) return;
+    _familyPrefs = _familyPrefs.copyWith(familyModeEnabled: enabled);
+    unawaited(_sound.playUiTap());
+    await _familyPrefsService.saveFamilyMode(enabled);
+    notifyListeners();
+  }
+
+  Future<void> setFamilyFarmName(int index) async {
+    final safeIdx = FamilyPreferencesService.clampFarmNameIndex(index);
+    if (_familyPrefs.familyFarmNameIndex == safeIdx) return;
+    _familyPrefs = _familyPrefs.copyWith(familyFarmNameIndex: safeIdx);
+    unawaited(_sound.playUiTap());
+    await _familyPrefsService.saveFarmNameIndex(safeIdx);
+    notifyListeners();
+  }
+
+  Future<void> toggleDailyFamilyActivity() async {
+    final nextDay = isDailyFamilyActivityCompleted ? 0 : _state.day;
+    _familyPrefs = _familyPrefs.copyWith(completedFamilyActivityDay: nextDay);
+    unawaited(_sound.playUiTap());
+    await _familyPrefsService.saveCompletedActivityDay(nextDay);
     notifyListeners();
   }
 
@@ -306,6 +346,7 @@ class SolvilleController extends ChangeNotifier {
       _state,
       dt,
       isSunPassActive: isSunPassActive,
+      familyMode: _familyPrefs.familyModeEnabled,
     );
     _setState(result.state);
     final hasEvents = result.events.isNotEmpty;
