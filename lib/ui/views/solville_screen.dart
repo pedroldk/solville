@@ -5,8 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/services/walkthrough_progress_store.dart';
 import '../../domain/models/catalog.dart';
+import '../../domain/models/game_state.dart';
+import '../../domain/models/grid_pos.dart';
 import '../../domain/models/solville_toast.dart';
+import '../../domain/models/tile_state.dart';
+import '../../domain/simulation/farm_simulation_engine.dart';
 import '../../game/solville_game.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/solville_l10n_extensions.dart';
@@ -22,6 +27,7 @@ import '../modals/sun_pass_modal.dart';
 import '../modals/trophy_cabinet_modal.dart';
 import '../theme/solville_theme.dart';
 import '../view_models/solville_controller.dart';
+import '../widgets/mayor_sunny_guide_card.dart';
 import '../widgets/solville_buttons.dart';
 import '../widgets/solville_pill_button.dart';
 
@@ -47,11 +53,137 @@ class _SolvilleScreenState extends State<SolvilleScreen>
   final ValueNotifier<bool> _isTrayOpenNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<int> _dismissTrayNotifier = ValueNotifier<int>(0);
   AppLocalizations? _lastSyncedL10n;
+  final WalkthroughProgressStore _walkthroughStore = WalkthroughProgressStore();
+  Set<WalkthroughMilestone> _dismissedMilestones = <WalkthroughMilestone>{};
+  bool _walkthroughMinimized = false;
+  bool _showWalkthroughCelebration = false;
+  bool _onboardingCelebrated = false;
+  late int _prevOnboardingStep;
 
   void _handleTutorialReplayed() {
+    unawaited(_walkthroughStore.resetAll());
     if (mounted) {
-      setState(() => _questPinCollapsed = false);
+      setState(() {
+        _questPinCollapsed = false;
+        _walkthroughMinimized = false;
+        _showWalkthroughCelebration = false;
+        _onboardingCelebrated = false;
+        _prevOnboardingStep = widget.controller.state.onboardingStep;
+        _dismissedMilestones = <WalkthroughMilestone>{};
+      });
     }
+  }
+
+  Future<void> _loadWalkthroughProgress() async {
+    final dismissed = await _walkthroughStore.loadDismissedMilestones();
+    final celebrated = await _walkthroughStore.loadOnboardingCelebrated();
+    if (!mounted) return;
+    setState(() {
+      _dismissedMilestones = dismissed;
+      _onboardingCelebrated = celebrated;
+    });
+  }
+
+  void _handleWalkthroughControllerSync() {
+    if (!mounted) return;
+    final currentStep = widget.controller.state.onboardingStep;
+    if (_prevOnboardingStep < 3 && currentStep >= 3 && !_onboardingCelebrated) {
+      _prevOnboardingStep = currentStep;
+      _onboardingCelebrated = true;
+      unawaited(_walkthroughStore.setOnboardingCelebrated(true));
+      setState(() {
+        _showWalkthroughCelebration = true;
+        _walkthroughMinimized = false;
+      });
+      return;
+    }
+    _prevOnboardingStep = currentStep;
+  }
+
+  GridPos? _findWalkthroughTile(
+    bool Function(TileState tile, GridPos pos) predicate,
+  ) {
+    final state = widget.controller.state;
+    for (var y = 1; y < state.gridSize; y++) {
+      for (var x = 0; x < state.gridSize; x++) {
+        final pos = GridPos(x, y);
+        if (predicate(state.tileAt(pos), pos)) return pos;
+      }
+    }
+    return null;
+  }
+
+  void _handleWalkthroughShowMe() {
+    final controller = widget.controller;
+    final state = controller.state;
+    controller.notifyUserGestureForAudio();
+    if (state.onboardingStep == 0) {
+      controller.selectTool(ToolMode.smart);
+      final target =
+          _findWalkthroughTile((t, _) => t.crop != null && t.crop!.isRipe) ??
+          const GridPos(4, 3);
+      controller.inspectTile(target);
+      controller.onRequestFocusTile?.call(target);
+    } else if (state.onboardingStep == 1) {
+      controller.inspectTile(FarmSimulationEngine.marketStallPos);
+      controller.onRequestFocusTile?.call(
+        FarmSimulationEngine.marketStallPos,
+      );
+    } else if (state.onboardingStep == 2) {
+      controller.selectTool(ToolMode.smart);
+      final target =
+          _findWalkthroughTile(
+            (t, _) =>
+                t.crop != null &&
+                !t.crop!.isRipe &&
+                t.moisture < 0.72 &&
+                t.structure == StructureType.none,
+          ) ??
+          _findWalkthroughTile(
+            (t, _) =>
+                t.ground == GroundType.soil &&
+                t.crop == null &&
+                t.structure == StructureType.none,
+          ) ??
+          _findWalkthroughTile(
+            (t, _) =>
+                t.structure == StructureType.none &&
+                t.landmark == LandmarkKind.none &&
+                t.crop == null &&
+                (t.ground == GroundType.weeds || t.ground == GroundType.grass),
+          ) ??
+          const GridPos(6, 3);
+      controller.inspectTile(target);
+      controller.onRequestFocusTile?.call(target);
+    }
+  }
+
+  void _dismissMilestone(WalkthroughMilestone milestone) {
+    setState(() {
+      _dismissedMilestones = <WalkthroughMilestone>{
+        ..._dismissedMilestones,
+        milestone,
+      };
+    });
+    unawaited(_walkthroughStore.markMilestoneDismissed(milestone));
+  }
+
+  void _handleMilestoneAction(WalkthroughMilestone milestone) {
+    _dismissMilestone(milestone);
+    switch (milestone) {
+      case WalkthroughMilestone.marketOrders:
+        _openMarket();
+      case WalkthroughMilestone.shopUpgrades:
+        _openShopTab(0);
+      case WalkthroughMilestone.animalsAndKettle:
+      case WalkthroughMilestone.islandExpansion:
+        _openShopTab(2);
+    }
+  }
+
+  void _dismissCelebration() {
+    setState(() => _showWalkthroughCelebration = false);
+    unawaited(_walkthroughStore.setOnboardingCelebrated(true));
   }
 
   void _dismissTray() {
@@ -79,6 +211,9 @@ class _SolvilleScreenState extends State<SolvilleScreen>
     _questPinCollapsed =
         !widget.controller.state.isOnboardingActive &&
         widget.controller.state.claimedQuestsCount >= 3;
+    _prevOnboardingStep = widget.controller.state.onboardingStep;
+    widget.controller.addListener(_handleWalkthroughControllerSync);
+    unawaited(_loadWalkthroughProgress());
     _game = SolvilleGame(controller: widget.controller);
     widget.controller.onRequestOpenMarketModal = _openMarket;
     widget.controller.onRequestOpenHomesteadModal = _openAudioAndHomestead;
@@ -90,6 +225,7 @@ class _SolvilleScreenState extends State<SolvilleScreen>
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvent);
+    widget.controller.removeListener(_handleWalkthroughControllerSync);
     _isTrayOpenNotifier.dispose();
     _dismissTrayNotifier.dispose();
     if (identical(widget.controller.onRequestOpenMarketModal, _openMarket)) {
@@ -691,6 +827,15 @@ class _SolvilleScreenState extends State<SolvilleScreen>
 
                     final showQuestRow =
                         !_questPinCollapsed && activeQuest != null;
+                    final activeMilestone =
+                        WalkthroughProgressStore.nextEligibleMilestone(
+                          state,
+                          _dismissedMilestones,
+                        );
+                    final showWalkthroughGuide =
+                        state.isOnboardingActive ||
+                        _showWalkthroughCelebration ||
+                        activeMilestone != null;
                     final showPauseBanner =
                         widget.controller.isPaused &&
                         !_isDayStatsOpen &&
@@ -795,6 +940,34 @@ class _SolvilleScreenState extends State<SolvilleScreen>
                                           alignment: WrapAlignment.center,
                                           children: eventBadgeWidgets,
                                         ),
+                                      ),
+                                    ),
+                                  if (showWalkthroughGuide)
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        top: isCompactScreen ? 3 : 5,
+                                        left: 10,
+                                        right: 10,
+                                      ),
+                                      child: MayorSunnyGuideCard(
+                                        state: state,
+                                        isMinimized: _walkthroughMinimized,
+                                        showCelebration:
+                                            _showWalkthroughCelebration,
+                                        activeMilestone: activeMilestone,
+                                        onToggleMinimize: () {
+                                          widget.controller.playUiTap();
+                                          setState(() {
+                                            _walkthroughMinimized =
+                                                !_walkthroughMinimized;
+                                          });
+                                        },
+                                        onShowMe: _handleWalkthroughShowMe,
+                                        onDismissCelebration:
+                                            _dismissCelebration,
+                                        onMilestoneAction:
+                                            _handleMilestoneAction,
+                                        onDismissMilestone: _dismissMilestone,
                                       ),
                                     ),
                                   if (showPauseBanner)

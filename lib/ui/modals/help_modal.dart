@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../data/services/walkthrough_progress_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/solville_l10n_extensions.dart';
+import '../../l10n/walkthrough_l10n.dart';
 import '../theme/solville_theme.dart';
 import '../view_models/solville_controller.dart';
+import '../widgets/mayor_sunny_guide_card.dart';
 import '../widgets/solville_buttons.dart';
 import '../widgets/solville_dialog_shell.dart';
 import '../widgets/solville_icons.dart';
@@ -66,6 +69,7 @@ class HelpAndControlsModal extends StatelessWidget {
       ),
     );
     if (confirmed == true) {
+      await WalkthroughProgressStore().resetAll();
       await controller.resetNewFarm();
       if (context.mounted) Navigator.of(context).pop();
     }
@@ -136,6 +140,17 @@ class HelpAndControlsModal extends StatelessWidget {
         shrinkWrap: true,
         padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 14),
         children: <Widget>[
+          // Mayor Sunny warm welcome banner + Interactive Walkthrough launcher
+          _MayorSunnyWelcomeBanner(
+            l10n: l10n,
+            isMobile: isMobile,
+            onLaunchWalkthrough: () async {
+              await controller.replayTutorial();
+              if (context.mounted) Navigator.of(context).pop();
+            },
+          ),
+          const SizedBox(height: 10),
+
           // Visual 4-step farm loop diagram
           SolvilleMenuCard(
             color: const Color(0xFFFFF8E1),
@@ -281,6 +296,13 @@ class HelpAndControlsModal extends StatelessWidget {
           ),
 
           const SizedBox(height: 12),
+          _ProgressiveGuideSummaryCard(
+            l10n: l10n,
+            onboardingStep: controller.state.onboardingStep,
+            claimedQuestsCount: controller.state.claimedQuestsCount,
+          ),
+
+          const SizedBox(height: 12),
           _FieldGuideExpander(
             l10n: l10n,
             isMobile: isMobile,
@@ -402,6 +424,173 @@ class _FieldGuideExpanderState extends State<_FieldGuideExpander> {
                 ),
               ),
             ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MayorSunnyWelcomeBanner extends StatelessWidget {
+  const _MayorSunnyWelcomeBanner({
+    required this.l10n,
+    required this.isMobile,
+    required this.onLaunchWalkthrough,
+  });
+
+  final AppLocalizations l10n;
+  final bool isMobile;
+  final VoidCallback onLaunchWalkthrough;
+
+  @override
+  Widget build(BuildContext context) {
+    return SolvilleMenuCard(
+      color: const Color(0xFFFFF8E1),
+      borderColor: const Color(0xFFE65100),
+      radius: 16,
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 10 : 14,
+        vertical: isMobile ? 9 : 11,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          MayorSunnyPortrait(
+            size: isMobile ? 46 : 54,
+            mood: MayorSunnyMood.welcoming,
+          ),
+          SizedBox(width: isMobile ? 10 : 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  l10n.walkthroughMayorName,
+                  style: const TextStyle(
+                    color: Color(0xFFE65100),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  l10n.walkthroughMayorGreeting,
+                  style: TextStyle(
+                    color: SolvilleTheme.timberDark.withValues(alpha: 0.9),
+                    fontWeight: FontWeight.w600,
+                    fontSize: isMobile ? 11.5 : 12.2,
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SolvilleButton(
+                  key: const ValueKey<String>(
+                    'help_interactive_walkthrough_btn',
+                  ),
+                  tone: SolvilleButtonTone.primary,
+                  compact: true,
+                  icon: Icons.play_circle_filled_rounded,
+                  label: l10n.walkthroughLaunchBtn,
+                  onPressed: onLaunchWalkthrough,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProgressiveGuideSummaryCard extends StatelessWidget {
+  const _ProgressiveGuideSummaryCard({
+    required this.l10n,
+    required this.onboardingStep,
+    required this.claimedQuestsCount,
+  });
+
+  final AppLocalizations l10n;
+  final int onboardingStep;
+  final int claimedQuestsCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = l10n.walkthroughHelpSummarySteps;
+    return SolvilleMenuCard(
+      color: SolvilleTheme.warmCream,
+      radius: 14,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Text('🗺️', style: TextStyle(fontSize: 15)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.walkthroughProgressSummaryTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: SolvilleTheme.timberDark,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          for (var i = 0; i < steps.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(height: 5),
+            Builder(
+              builder: (context) {
+                final completed = i < 3
+                    ? onboardingStep > i
+                    : claimedQuestsCount >= 5;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(
+                      completed
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      size: 16,
+                      color: completed
+                          ? SolvilleTheme.meadowGreen
+                          : SolvilleTheme.timberMuted,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            steps[i].$1,
+                            style: const TextStyle(
+                              color: SolvilleTheme.timberDark,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11.8,
+                            ),
+                          ),
+                          Text(
+                            steps[i].$2,
+                            style: TextStyle(
+                              color: SolvilleTheme.timberDark.withValues(
+                                alpha: 0.8,
+                              ),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 11.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ],
         ],
       ),
