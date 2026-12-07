@@ -11,6 +11,7 @@ import 'package:solville/domain/simulation/farm_simulation_engine.dart';
 import 'package:solville/l10n/app_localizations.dart';
 import 'package:solville/l10n/walkthrough_l10n.dart';
 import 'package:solville/main.dart';
+import 'package:solville/ui/modals/feedback_modal.dart';
 import 'package:solville/ui/view_models/solville_controller.dart';
 
 void main() {
@@ -224,6 +225,26 @@ void main() {
         scrollable: dialogScrollable,
       );
       await tester.pump();
+
+      // Send Feedback button in Help Modal opens FeedbackModal cleanly
+      final feedbackBtn = find.byKey(
+        const ValueKey<String>('help_send_feedback_btn'),
+      );
+      expect(feedbackBtn, findsOneWidget);
+      await tester.tap(feedbackBtn);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byType(FeedbackModal), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(FeedbackModal),
+          matching: find.byIcon(Icons.close_rounded),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byType(FeedbackModal), findsNothing);
 
       // Launch Interactive Walkthrough from Help Modal -> restarts onboarding
       await tester.tap(

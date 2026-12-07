@@ -222,6 +222,21 @@ Future<void> _renderAndSaveScene({
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
+  final showMayorSunnyTip = scene.fileName == '03_village_market.png';
+  SharedPreferences.setMockInitialValues(
+    showMayorSunnyTip
+        ? <String, Object>{}
+        : <String, Object>{
+            'solville_walkthrough_dismissed_v1': <String>[
+              'marketOrders',
+              'shopUpgrades',
+              'animalsAndKettle',
+              'islandExpansion',
+            ],
+            'solville_walkthrough_celebrated_v1': true,
+          },
+  );
+
   final gameState = scene.stateBuilder();
   await SaveGameRepository().saveGame(gameState);
 

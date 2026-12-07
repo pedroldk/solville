@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/services/walkthrough_progress_store.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/community_l10n.dart';
 import '../../l10n/solville_l10n_extensions.dart';
 import '../../l10n/walkthrough_l10n.dart';
 import '../theme/solville_theme.dart';
@@ -10,6 +11,7 @@ import '../widgets/mayor_sunny_guide_card.dart';
 import '../widgets/solville_buttons.dart';
 import '../widgets/solville_dialog_shell.dart';
 import '../widgets/solville_icons.dart';
+import 'feedback_modal.dart';
 
 /// Visual quick-start loop diagram, keycap controls, and Save/New Game panel.
 class HelpAndControlsModal extends StatelessWidget {
@@ -106,6 +108,21 @@ class HelpAndControlsModal extends StatelessWidget {
           runSpacing: 8,
           alignment: WrapAlignment.end,
           children: <Widget>[
+            SolvilleButton(
+              key: const ValueKey<String>('help_send_feedback_btn'),
+              tone: SolvilleButtonTone.amber,
+              compact: true,
+              icon: Icons.mail_outline_rounded,
+              label: l10n.communitySendFeedbackBtn,
+              onPressed: () {
+                controller.playModalChime(opening: true);
+                showDialog<void>(
+                  context: context,
+                  barrierColor: const Color(0x7A24160E),
+                  builder: (_) => FeedbackModal(controller: controller),
+                );
+              },
+            ),
             SolvilleButton(
               tone: SolvilleButtonTone.cream,
               compact: true,

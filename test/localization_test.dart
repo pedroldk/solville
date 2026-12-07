@@ -105,55 +105,100 @@ void main() {
         await tester.tap(find.text('Lullaby'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
-        await tester.drag(find.byType(ListView), const Offset(0, -600));
+        final dialogScrollable = find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.text('🌐 Language'),
+          140,
+          scrollable: dialogScrollable,
+        );
         await tester.pump(const Duration(milliseconds: 50));
         expect(find.text('🌐 Language'), findsOneWidget);
 
+        Future<void> switchLocaleAndVerify({
+          required String chipLabel,
+          required Locale expectedLocale,
+          required String expectedSaveLabel,
+          String? expectedTitle,
+          String? expectedShopLabel,
+        }) async {
+          await tester.scrollUntilVisible(
+            find.text(chipLabel),
+            120,
+            scrollable: dialogScrollable,
+          );
+          await tester.pump();
+          await tester.tap(find.text(chipLabel));
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(controller.appLocale, equals(expectedLocale));
+          if (expectedTitle != null) {
+            expect(find.text(expectedTitle), findsOneWidget);
+          }
+          if (expectedShopLabel != null) {
+            expect(find.text(expectedShopLabel), findsOneWidget);
+          }
+          if (find.text(expectedSaveLabel).evaluate().isEmpty) {
+            final offstageSave = find.text(
+              expectedSaveLabel,
+              skipOffstage: false,
+            );
+            if (offstageSave.evaluate().isNotEmpty) {
+              await tester.ensureVisible(offstageSave);
+              await tester.pump();
+            } else {
+              await tester.scrollUntilVisible(
+                find.text(expectedSaveLabel),
+                -120,
+                scrollable: dialogScrollable,
+              );
+              await tester.pump();
+            }
+          }
+          expect(find.text(expectedSaveLabel), findsOneWidget);
+        }
+
         // 2. Switch to British English (en_GB)
-        await tester.ensureVisible(find.text('🇬🇧 English (UK)'));
-        await tester.pump();
-        await tester.tap(find.text('🇬🇧 English (UK)'));
-        await tester.pump(const Duration(milliseconds: 50));
-        expect(controller.appLocale, equals(const Locale('en', 'GB')));
-        expect(find.text('Sunlit Homestead & Cosy Soundscape'), findsOneWidget);
-        expect(find.text('Save Farm'), findsOneWidget);
+        await switchLocaleAndVerify(
+          chipLabel: '🇬🇧 English (UK)',
+          expectedLocale: const Locale('en', 'GB'),
+          expectedTitle: 'Sunlit Homestead & Cosy Soundscape',
+          expectedSaveLabel: 'Save Farm',
+        );
 
         // 3. Switch to European Portuguese (pt_PT)
-        await tester.ensureVisible(find.text('🇵🇹 Português (PT)'));
-        await tester.pump();
-        await tester.tap(find.text('🇵🇹 Português (PT)'));
-        await tester.pump(const Duration(milliseconds: 50));
-        expect(controller.appLocale, equals(const Locale('pt', 'PT')));
-        expect(find.text('Casa da Quinta e Ambiente Sonoro'), findsOneWidget);
-        expect(find.text('Guardar Quinta'), findsOneWidget);
-        expect(find.text('Loja'), findsOneWidget);
+        await switchLocaleAndVerify(
+          chipLabel: '🇵🇹 Português (PT)',
+          expectedLocale: const Locale('pt', 'PT'),
+          expectedTitle: 'Casa da Quinta e Ambiente Sonoro',
+          expectedSaveLabel: 'Guardar Quinta',
+          expectedShopLabel: 'Loja',
+        );
 
         // 4. Switch to French (fr)
-        await tester.ensureVisible(find.text('🇫🇷 Français'));
-        await tester.pump();
-        await tester.tap(find.text('🇫🇷 Français'));
-        await tester.pump(const Duration(milliseconds: 50));
-        expect(controller.appLocale, equals(const Locale('fr')));
-        expect(find.text('Boutique'), findsOneWidget);
-        expect(find.text('Sauvegarder'), findsOneWidget);
+        await switchLocaleAndVerify(
+          chipLabel: '🇫🇷 Français',
+          expectedLocale: const Locale('fr'),
+          expectedSaveLabel: 'Sauvegarder',
+          expectedShopLabel: 'Boutique',
+        );
 
         // 5. Switch to Spanish (es)
-        await tester.ensureVisible(find.text('🇪🇸 Español'));
-        await tester.pump();
-        await tester.tap(find.text('🇪🇸 Español'));
-        await tester.pump(const Duration(milliseconds: 50));
-        expect(controller.appLocale, equals(const Locale('es')));
-        expect(find.text('Tienda'), findsOneWidget);
-        expect(find.text('Guardar Granja'), findsOneWidget);
+        await switchLocaleAndVerify(
+          chipLabel: '🇪🇸 Español',
+          expectedLocale: const Locale('es'),
+          expectedSaveLabel: 'Guardar Granja',
+          expectedShopLabel: 'Tienda',
+        );
 
         // 6. Switch to German (de)
-        await tester.ensureVisible(find.text('🇩🇪 Deutsch'));
-        await tester.pump();
-        await tester.tap(find.text('🇩🇪 Deutsch'));
-        await tester.pump(const Duration(milliseconds: 50));
-        expect(controller.appLocale, equals(const Locale('de')));
-        expect(find.text('Laden'), findsOneWidget);
-        expect(find.text('Hof speichern'), findsOneWidget);
+        await switchLocaleAndVerify(
+          chipLabel: '🇩🇪 Deutsch',
+          expectedLocale: const Locale('de'),
+          expectedSaveLabel: 'Hof speichern',
+          expectedShopLabel: 'Laden',
+        );
 
         // Close modal and verify persistence across a fresh controller
         await tester.tap(find.byIcon(Icons.close_rounded));

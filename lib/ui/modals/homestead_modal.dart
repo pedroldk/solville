@@ -446,12 +446,16 @@ class HomesteadAndAudioModal extends StatelessWidget {
                               : const Color(0xFFF6EAD0),
                         ),
                         child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Text(
-                              controller.isDailyFamilyActivityCompleted
-                                  ? '✅'
-                                  : '🌱',
-                              style: const TextStyle(fontSize: 16),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Text(
+                                controller.isDailyFamilyActivityCompleted
+                                    ? '✅'
+                                    : '🌱',
+                                style: const TextStyle(fontSize: 16),
+                              ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -479,22 +483,24 @@ class HomesteadAndAudioModal extends StatelessWidget {
                                       fontSize: 11.5,
                                     ),
                                   ),
+                                  const SizedBox(height: 6),
+                                  SolvilleBadge(
+                                    label:
+                                        controller.isDailyFamilyActivityCompleted
+                                        ? l10n.familyTogetherDoneLabel
+                                        : l10n.familyTogetherTapHint,
+                                    color:
+                                        controller.isDailyFamilyActivityCompleted
+                                        ? const Color(0xFFE8F5E9)
+                                        : SolvilleTheme.parchment,
+                                    borderColor:
+                                        controller.isDailyFamilyActivityCompleted
+                                        ? const Color(0xFF43A047)
+                                        : const Color(0x78795548),
+                                    fontSize: 10.5,
+                                  ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            SolvilleBadge(
-                              label: controller.isDailyFamilyActivityCompleted
-                                  ? l10n.familyTogetherDoneLabel
-                                  : l10n.familyTogetherTapHint,
-                              color: controller.isDailyFamilyActivityCompleted
-                                  ? const Color(0xFFE8F5E9)
-                                  : SolvilleTheme.parchment,
-                              borderColor:
-                                  controller.isDailyFamilyActivityCompleted
-                                  ? const Color(0xFF43A047)
-                                  : const Color(0x78795548),
-                              fontSize: 10.5,
                             ),
                           ],
                         ),
