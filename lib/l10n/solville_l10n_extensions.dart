@@ -76,6 +76,7 @@ extension SolvilleL10nX on AppLocalizations {
     BgmTrack.sunnyLullaby => bgmSunnyLullaby,
     BgmTrack.morningMeadow => bgmMorningMeadow,
     BgmTrack.cozyRain => bgmCozyRain,
+    BgmTrack.twilightFireflies => _twilightHearthLabel,
     BgmTrack.off => bgmOff,
   };
 
@@ -90,9 +91,26 @@ extension SolvilleL10nX on AppLocalizations {
       BgmTrack.sunnyLullaby => bgmShortSunnyLullaby,
       BgmTrack.morningMeadow => bgmShortMorningMeadow,
       BgmTrack.cozyRain => bgmShortCozyRain,
+      BgmTrack.twilightFireflies => _twilightHearthShortTitle,
       BgmTrack.off => bgmShortOff,
     };
   }
+
+  String get _twilightHearthLabel => switch (_langCode) {
+    'pt' => '✨ Lareira do Crepúsculo',
+    'es' => '✨ Hogar del Crepúsculo',
+    'fr' => '✨ Foyer du Crépuscule',
+    'de' => '✨ Dämmerungs-Kamin',
+    _ => '✨ Twilight Hearth',
+  };
+
+  String get _twilightHearthShortTitle => switch (_langCode) {
+    'pt' => 'Crepúsculo',
+    'es' => 'Crepúsculo',
+    'fr' => 'Crépuscule',
+    'de' => 'Dämmerung',
+    _ => 'Twilight',
+  };
 
   /// Strips PC-only hotkey suffix `(Hotkey: H)` on mobile viewports.
   String adaptiveHarvestRipeTooltip({required bool isMobile}) {

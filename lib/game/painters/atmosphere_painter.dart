@@ -35,6 +35,12 @@ class AtmospherePainter {
   final ui.Paint _fxPaint = ui.Paint();
   final ui.Paint _cirrusPaint = ui.Paint();
   final ui.Paint _rainMistPaint = ui.Paint();
+  final ui.Paint _rainbowPaint = ui.Paint()
+    ..style = ui.PaintingStyle.stroke
+    ..strokeCap = ui.StrokeCap.round;
+  final ui.Paint _breezePetalPaint = ui.Paint();
+  final ui.Paint _breezeSeedPaint = ui.Paint()..strokeCap = ui.StrokeCap.round;
+  final ui.Paint _fireflyPaint = ui.Paint()..blendMode = ui.BlendMode.plus;
   final ui.Path _beamPath = ui.Path();
   final ui.Path _moonPath = ui.Path();
   final ui.Path _isletPath = ui.Path();
@@ -45,6 +51,8 @@ class AtmospherePainter {
   int _cachedSkyStep = -1;
   WeatherType? _cachedSkyWeather;
   double _cachedMistH = -1;
+  double _cachedRainbowW = -1;
+  double _cachedRainbowH = -1;
 
   ui.Shader? _warmPoolShader;
   ui.Shader? _firePoolShader;
@@ -52,6 +60,7 @@ class AtmospherePainter {
   ui.Shader? _horizonWarmShader;
   ui.Shader? _goldenHorizonShader;
   ui.Shader? _rainMistShader;
+  ui.Shader? _rainbowShader;
 
   Future<void> loadShaders() async {
     if (_shadersAttempted) return;
@@ -150,10 +159,79 @@ class AtmospherePainter {
       shader.setFloat(4, weather == WeatherType.gentleRain ? 1.0 : 0.0);
       _shaderPaint.shader = shader;
       canvas.drawRect(Rect.fromLTWH(0, 0, w, h), _shaderPaint);
-      return;
+    } else {
+      _drawFallbackSkyDome(canvas, w, h, dayProgress, weather, animTime);
     }
 
-    _drawFallbackSkyDome(canvas, w, h, dayProgress, weather, animTime);
+    if (weather == WeatherType.gentleRain && dayProgress < 0.84) {
+      _drawSunlitRainbowArc(canvas, w, h, dayProgress, animTime);
+    }
+  }
+
+  void _drawSunlitRainbowArc(
+    ui.Canvas canvas,
+    double w,
+    double h,
+    double dayProgress,
+    double animTime,
+  ) {
+    final minDim = math.min(w, h);
+    final cx = w * 0.50;
+    final cy = h * 0.64;
+    final arcRadius = math.max(w * 0.34, minDim * 0.50);
+    final bandWidth = (minDim * 0.085).clamp(24.0, 62.0);
+    final outerRadius = arcRadius + bandWidth * 0.5;
+    final innerStop = ((arcRadius - bandWidth * 0.5) / outerRadius).clamp(
+      0.5,
+      0.98,
+    );
+
+    if (_rainbowShader == null ||
+        _cachedRainbowW != w ||
+        _cachedRainbowH != h) {
+      _cachedRainbowW = w;
+      _cachedRainbowH = h;
+      double stopAt(double frac) => innerStop + (1.0 - innerStop) * frac;
+      _rainbowShader = ui.Gradient.radial(
+        Offset(cx, cy),
+        outerRadius,
+        const <Color>[
+          Color(0x00B39DDB),
+          Color(0x28B39DDB),
+          Color(0x3281D4FA),
+          Color(0x36A5D6A7),
+          Color(0x3CFFF59D),
+          Color(0x38FFCC80),
+          Color(0x2EFFAB91),
+          Color(0x00FFAB91),
+        ],
+        <double>[
+          stopAt(0.0),
+          stopAt(0.14),
+          stopAt(0.30),
+          stopAt(0.46),
+          stopAt(0.62),
+          stopAt(0.78),
+          stopAt(0.90),
+          1.0,
+        ],
+      );
+    }
+
+    final daylightFade = 1.0 - ((dayProgress - 0.70) / 0.14).clamp(0.0, 1.0);
+    final shimmer = 0.86 + 0.14 * math.sin(animTime * 0.55);
+    _rainbowPaint
+      ..shader = _rainbowShader
+      ..strokeWidth = bandWidth
+      ..color = Color.fromRGBO(255, 255, 255, daylightFade * shimmer * 0.88);
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset(cx, cy), radius: arcRadius),
+      math.pi * 1.08,
+      math.pi * 0.84,
+      false,
+      _rainbowPaint,
+    );
+    _rainbowPaint.shader = null;
   }
 
   void _drawFallbackSkyDome(
@@ -670,7 +748,8 @@ class AtmospherePainter {
 
   /// Renders soft additive warm golden light pools around lanterns, farmhouse
   /// windows, market stall lamps, and simmering artisan hearths at dusk AND
-  /// cozy rainy weather.
+  /// cozy rainy weather, plus softly pulsing twilight fireflies around lanterns,
+  /// blossom arches, and the homestead during cozy sunset (`dayProgress > 0.62`).
   void drawDuskLightPools(
     ui.Canvas canvas,
     IsoProjection iso,
@@ -679,11 +758,16 @@ class AtmospherePainter {
     required Rect visibleRect,
   }) {
     final isRain = state.weather == WeatherType.gentleRain;
-    if (state.dayProgress <= 0.52 && !isRain) return;
+    final showLightPools = state.dayProgress > 0.52 || isRain;
+    final showFireflies = !isRain && state.dayProgress > 0.62;
+    if (!showLightPools && !showFireflies) return;
     _ensureCachedOriginShaders();
 
     final duskT = ((state.dayProgress - 0.52) / 0.30).clamp(0.0, 1.0);
     final lightStrength = math.max(duskT, isRain ? 0.55 : 0.0);
+    final fireflyStrength = showFireflies
+        ? ((state.dayProgress - 0.62) / 0.14).clamp(0.0, 1.0)
+        : 0.0;
     final size = state.gridSize;
     final tiles = state.tiles;
     final minX = visibleRect.left;
@@ -695,10 +779,18 @@ class AtmospherePainter {
       for (var x = 0; x < size; x++) {
         final tile = tiles[y * size + x];
         final s = tile.structure;
-        if (s != StructureType.lantern &&
-            s != StructureType.farmhouse &&
-            s != StructureType.marketStall &&
-            !(s == StructureType.artisanPress && tile.producerActive)) {
+        final hasPool =
+            showLightPools &&
+            (s == StructureType.lantern ||
+                s == StructureType.farmhouse ||
+                s == StructureType.marketStall ||
+                (s == StructureType.artisanPress && tile.producerActive));
+        final hasFireflies =
+            showFireflies &&
+            (s == StructureType.lantern ||
+                s == StructureType.flowerArch ||
+                s == StructureType.farmhouse);
+        if (!hasPool && !hasFireflies) {
           continue;
         }
         final center = iso.tileCenterToWorld(GridPos(x, y));
@@ -709,31 +801,94 @@ class AtmospherePainter {
           continue;
         }
 
-        final flicker = 0.90 + 0.10 * math.sin(animTime * 4.2 + x * 1.7 + y);
-        final isFire = s == StructureType.artisanPress;
-        final double radius = switch (s) {
-          StructureType.farmhouse => 78.0,
-          StructureType.lantern => 72.0,
-          StructureType.marketStall => 62.0,
-          _ => 56.0,
-        };
-        final double oy = switch (s) {
-          StructureType.farmhouse => -16.0,
-          StructureType.lantern => -14.0,
-          StructureType.marketStall => -24.0,
-          _ => -6.0,
-        };
+        if (hasPool) {
+          final flicker = 0.90 + 0.10 * math.sin(animTime * 4.2 + x * 1.7 + y);
+          final isFire = s == StructureType.artisanPress;
+          final double radius = switch (s) {
+            StructureType.farmhouse => 78.0,
+            StructureType.lantern => 72.0,
+            StructureType.marketStall => 62.0,
+            _ => 56.0,
+          };
+          final double oy = switch (s) {
+            StructureType.farmhouse => -16.0,
+            StructureType.lantern => -14.0,
+            StructureType.marketStall => -24.0,
+            _ => -6.0,
+          };
 
-        canvas.save();
-        canvas.translate(center.x, center.y + oy);
-        _lightPoolPaint
-          ..shader = isFire ? _firePoolShader : _warmPoolShader
-          ..color = Color.fromRGBO(255, 255, 255, lightStrength * flicker * 0.95);
-        canvas.drawCircle(Offset.zero, radius, _lightPoolPaint);
-        canvas.restore();
+          canvas.save();
+          canvas.translate(center.x, center.y + oy);
+          _lightPoolPaint
+            ..shader = isFire ? _firePoolShader : _warmPoolShader
+            ..color = Color.fromRGBO(
+              255,
+              255,
+              255,
+              lightStrength * flicker * 0.95,
+            );
+          canvas.drawCircle(Offset.zero, radius, _lightPoolPaint);
+          canvas.restore();
+        }
+
+        if (hasFireflies) {
+          _drawStructureTwilightFireflies(
+            canvas,
+            center.x,
+            center.y,
+            x,
+            y,
+            s,
+            fireflyStrength,
+            animTime,
+          );
+        }
       }
     }
     _lightPoolPaint.shader = null;
+  }
+
+  void _drawStructureTwilightFireflies(
+    ui.Canvas canvas,
+    double cx,
+    double cy,
+    int gx,
+    int gy,
+    StructureType structure,
+    double strength,
+    double animTime,
+  ) {
+    final anchorY = switch (structure) {
+      StructureType.farmhouse => cy - 22.0,
+      StructureType.flowerArch => cy - 18.0,
+      _ => cy - 16.0,
+    };
+    final orbitRx = structure == StructureType.farmhouse ? 34.0 : 22.0;
+    final orbitRy = structure == StructureType.farmhouse ? 18.0 : 14.0;
+    final count = structure == StructureType.farmhouse ? 5 : 3;
+
+    for (var i = 0; i < count; i++) {
+      final seed = gx * 3.1 + gy * 5.7 + i * 2.13;
+      final fx =
+          cx +
+          math.sin(animTime * (0.72 + (i % 3) * 0.18) + seed) * orbitRx +
+          math.cos(animTime * 0.35 + seed * 1.4) * 6.0;
+      final fy =
+          anchorY +
+          math.cos(animTime * (0.64 + (i % 2) * 0.22) + seed * 1.2) * orbitRy;
+      final pulse =
+          0.32 + 0.68 * (0.5 + 0.5 * math.sin(animTime * 2.8 + seed * 1.7));
+      final intensity = strength * pulse;
+      if (intensity <= 0.02) continue;
+
+      final pos = Offset(fx, fy);
+      _fireflyPaint.color = Color.fromRGBO(255, 213, 79, 0.24 * intensity);
+      canvas.drawCircle(pos, 7.2 + 2.4 * pulse, _fireflyPaint);
+      _fireflyPaint.color = Color.fromRGBO(255, 241, 118, 0.52 * intensity);
+      canvas.drawCircle(pos, 3.4, _fireflyPaint);
+      _fireflyPaint.color = Color.fromRGBO(255, 253, 224, 0.92 * intensity);
+      canvas.drawCircle(pos, 1.35, _fireflyPaint);
+    }
   }
 
   /// Applies screen-space volumetric sunbeams, golden-hour wash, twilight
@@ -758,10 +913,98 @@ class AtmospherePainter {
       shader.setFloat(4, weather == WeatherType.gentleRain ? 1.0 : 0.0);
       _shaderPaint.shader = shader;
       canvas.drawRect(Rect.fromLTWH(0, 0, w, h), _shaderPaint);
-      return;
+    } else {
+      _drawFallbackAtmosphericOverlay(
+        canvas,
+        w,
+        h,
+        dayProgress,
+        weather,
+        animTime,
+      );
     }
 
-    _drawFallbackAtmosphericOverlay(canvas, w, h, dayProgress, weather, animTime);
+    if (weather == WeatherType.goldenBreeze) {
+      _drawGoldenBreezeParticles(canvas, w, h, dayProgress, animTime);
+    }
+  }
+
+  void _drawGoldenBreezeParticles(
+    ui.Canvas canvas,
+    double w,
+    double h,
+    double dayProgress,
+    double animTime,
+  ) {
+    final vis = 1.0 - ((dayProgress - 0.82) / 0.14).clamp(0.0, 1.0);
+    if (vis <= 0.01) return;
+
+    final spanW = w + 120.0;
+    final spanH = h + 120.0;
+
+    // 1. Drifting golden-hour blossom petals
+    for (var i = 0; i < 12; i++) {
+      final speedX = 24.0 + (i % 4) * 6.5;
+      final speedY = 10.0 + (i % 3) * 4.0;
+      final px =
+          ((w * ((i * 37) % 100) / 100.0 + animTime * speedX) % spanW) - 60.0;
+      final baseY = (h * ((i * 53) % 100) / 100.0 + animTime * speedY) % spanH;
+      final py = baseY + math.sin(animTime * 1.4 + i * 1.1) * 14.0 - 40.0;
+      final angle = animTime * (0.9 + (i % 3) * 0.25) + i * 0.8;
+      final alpha = (0.34 + 0.18 * math.sin(animTime * 1.2 + i)) * vis;
+
+      _breezePetalPaint.color = i.isEven
+          ? Color.fromRGBO(255, 224, 150, alpha)
+          : Color.fromRGBO(255, 205, 210, alpha * 0.92);
+
+      canvas.save();
+      canvas.translate(px, py);
+      canvas.rotate(angle);
+      canvas.drawOval(
+        const Rect.fromLTWH(-4.5, -2.3, 9.0, 4.6),
+        _breezePetalPaint,
+      );
+      canvas.restore();
+    }
+
+    // 2. Delicate floating golden dandelion seeds
+    _breezeSeedPaint.strokeWidth = 0.9;
+    for (var j = 0; j < 8; j++) {
+      final speedX = 18.0 + (j % 3) * 5.0;
+      final sx =
+          ((w * ((j * 61 + 17) % 100) / 100.0 + animTime * speedX) % spanW) -
+          50.0;
+      final sy =
+          ((h * ((j * 29 + 11) % 100) / 100.0 + animTime * (6.0 + j * 0.8)) %
+              spanH) +
+          math.cos(animTime * 1.1 + j * 1.7) * 16.0 -
+          30.0;
+      final sway = math.sin(animTime * 1.6 + j) * 0.35;
+      final alpha = (0.42 + 0.16 * math.cos(animTime * 1.5 + j)) * vis;
+
+      _breezeSeedPaint.color = Color.fromRGBO(255, 248, 220, alpha);
+      final p0 = Offset(sx, sy);
+      final stemTop = Offset(sx + sway * 5.0, sy - 6.0);
+      canvas.drawLine(p0, stemTop, _breezeSeedPaint);
+      canvas.drawLine(
+        stemTop,
+        Offset(stemTop.dx - 3.6, stemTop.dy - 2.6),
+        _breezeSeedPaint,
+      );
+      canvas.drawLine(
+        stemTop,
+        Offset(stemTop.dx + 3.6, stemTop.dy - 2.6),
+        _breezeSeedPaint,
+      );
+      canvas.drawLine(
+        stemTop,
+        Offset(stemTop.dx, stemTop.dy - 3.4),
+        _breezeSeedPaint,
+      );
+
+      _breezePetalPaint.color = Color.fromRGBO(255, 236, 179, alpha * 1.15);
+      canvas.drawCircle(p0, 1.5, _breezePetalPaint);
+    }
   }
 
   void _drawFallbackAtmosphericOverlay(

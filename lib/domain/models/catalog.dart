@@ -3,12 +3,14 @@ enum BgmTrack {
   sunnyLullaby,
   morningMeadow,
   cozyRain,
+  twilightFireflies,
   off;
 
   String get label => switch (this) {
     sunnyLullaby => '🎸 Sunlit Lullaby',
     morningMeadow => '🐦 Meadow Breeze',
     cozyRain => '🌧️ Cozy Rain',
+    twilightFireflies => '✨ Twilight Hearth',
     off => '🔇 Music Off',
   };
 
@@ -16,6 +18,7 @@ enum BgmTrack {
     sunnyLullaby => '🎸',
     morningMeadow => '🐦',
     cozyRain => '🌧️',
+    twilightFireflies => '✨',
     off => '🔇',
   };
 }

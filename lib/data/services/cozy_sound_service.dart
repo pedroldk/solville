@@ -22,8 +22,9 @@ import 'sound_source_stub.dart'
 /// Pure-Dart procedural PCM WAV audio engine for Solville:
 /// 1. Tactile cozy one-shot SFX (dig, plant, water, harvest, coins, trophies)
 /// 2. Seamless-looping soothing background soundscapes (`BgmTrack.sunnyLullaby`,
-///    `BgmTrack.morningMeadow`, `BgmTrack.cozyRain`) synthesized with a 1.6s
-///    raised-cosine overlap crossfade so loop wrap-around is 100% click-free.
+///    `BgmTrack.morningMeadow`, `BgmTrack.cozyRain`, `BgmTrack.twilightFireflies`)
+///    synthesized with a 1.6s raised-cosine overlap crossfade so loop
+///    wrap-around is 100% click-free.
 ///
 /// Uses trigonometric phasor rotation and geometric decay recurrences to
 /// synthesize 16-second loops in ~1–2 ms without per-sample transcendental calls.
@@ -730,6 +731,7 @@ class CozySoundService with WidgetsBindingObserver {
       BgmTrack.sunnyLullaby => _buildSunnyLullabyLoop(),
       BgmTrack.morningMeadow => _buildMorningMeadowLoop(),
       BgmTrack.cozyRain => _buildCozyRainLoop(),
+      BgmTrack.twilightFireflies => _buildTwilightFirefliesLoop(),
       BgmTrack.off => Uint8List(0),
     };
     _cachedBgm[track] = built;
@@ -768,7 +770,8 @@ class CozySoundService with WidgetsBindingObserver {
       final winCosStep = math.cos(winAngleStep);
       final winSinStep = math.sin(winAngleStep);
 
-      for (final freq in chord) {
+      for (var vIdx = 0; vIdx < chord.length; vIdx++) {
+        final freq = chord[vIdx];
         final omega = 2.0 * math.pi * freq / _sampleRate;
         final cosStep = math.cos(omega);
         final sinStep = math.sin(omega);
@@ -776,12 +779,27 @@ class CozySoundService with WidgetsBindingObserver {
         var s = math.sin(2.0 * math.pi * freq * t0);
         var c = math.cos(2.0 * math.pi * freq * t0);
 
+        // Subtle sub-octave bass root warmth on the fundamental voice
+        final subFreq = freq * 0.5;
+        final subOmega = 2.0 * math.pi * subFreq / _sampleRate;
+        final subCosStep = math.cos(subOmega);
+        final subSinStep = math.sin(subOmega);
+        var subS = math.sin(2.0 * math.pi * subFreq * t0);
+        var subC = math.cos(2.0 * math.pi * subFreq * t0);
+
         var winC = 1.0;
         var winS = 0.0;
 
         for (var i = startIdx; i < endIdx; i++) {
           final win = 0.5 - 0.5 * winC;
-          raw[i] += s * 0.032 * win;
+          var sample = s * 0.032 * win;
+          if (vIdx == 0) {
+            sample += subS * 0.014 * win;
+            final nextSubS = subS * subCosStep + subC * subSinStep;
+            subC = subC * subCosStep - subS * subSinStep;
+            subS = nextSubS;
+          }
+          raw[i] += sample;
 
           final nextS = s * cosStep + c * sinStep;
           c = c * cosStep - s * sinStep;
@@ -938,6 +956,274 @@ class CozySoundService with WidgetsBindingObserver {
     );
   }
 
+  /// 16-second cozy Twilight Hearth soundscape: warm celesta/music-box chord
+  /// progression (`Dmaj9 -> Bm7 -> Gmaj7 -> A6sus4`), gentle evening cricket
+  /// shimmer, and warm breathing hearth tone with a 1.6s raised-cosine loop.
+  Uint8List _buildTwilightFirefliesLoop() {
+    const loopSec = 16.0;
+    const overlapSec = 1.6;
+    const totalSec = loopSec + overlapSec;
+    final totalSamples = (totalSec * _sampleRate).round();
+    final raw = Float64List(totalSamples);
+
+    const chords = <List<double>>[
+      <double>[146.83, 220.00, 277.18, 329.63], // Dmaj9
+      <double>[123.47, 185.00, 220.00, 293.66], // Bm7
+      <double>[98.00, 196.00, 246.94, 293.66], // Gmaj7
+      <double>[110.00, 164.81, 220.00, 277.18], // A6sus4
+      <double>[146.83, 220.00, 277.18, 329.63], // Bar 5 overlap = Bar 1
+    ];
+
+    // 1. Warm nocturnal hearth pad with subtle sub-octave root warmth
+    for (var bar = 0; bar < chords.length; bar++) {
+      final barStart = bar * 4.0;
+      if (barStart >= totalSec) break;
+      final chord = chords[bar];
+      final startIdx = ((barStart - 0.5).clamp(0.0, totalSec) * _sampleRate)
+          .round();
+      final endIdx = ((barStart + 4.5).clamp(0.0, totalSec) * _sampleRate)
+          .round();
+      final span = math.max(1, endIdx - startIdx);
+
+      final winAngleStep = 2.0 * math.pi / span;
+      final winCosStep = math.cos(winAngleStep);
+      final winSinStep = math.sin(winAngleStep);
+
+      for (var vIdx = 0; vIdx < chord.length; vIdx++) {
+        final freq = chord[vIdx];
+        final omega = 2.0 * math.pi * freq / _sampleRate;
+        final cosStep = math.cos(omega);
+        final sinStep = math.sin(omega);
+        final t0 = startIdx / _sampleRate;
+        var s = math.sin(2.0 * math.pi * freq * t0);
+        var c = math.cos(2.0 * math.pi * freq * t0);
+
+        final subFreq = freq * 0.5;
+        final subOmega = 2.0 * math.pi * subFreq / _sampleRate;
+        final subCosStep = math.cos(subOmega);
+        final subSinStep = math.sin(subOmega);
+        var subS = math.sin(2.0 * math.pi * subFreq * t0);
+        var subC = math.cos(2.0 * math.pi * subFreq * t0);
+
+        var winC = 1.0;
+        var winS = 0.0;
+
+        for (var i = startIdx; i < endIdx; i++) {
+          final win = 0.5 - 0.5 * winC;
+          var sample = s * 0.028 * win;
+          if (vIdx == 0) {
+            sample += subS * 0.018 * win;
+            final nextSubS = subS * subCosStep + subC * subSinStep;
+            subC = subC * subCosStep - subS * subSinStep;
+            subS = nextSubS;
+          }
+          raw[i] += sample;
+
+          final nextS = s * cosStep + c * sinStep;
+          c = c * cosStep - s * sinStep;
+          s = nextS;
+
+          final nextWinC = winC * winCosStep - winS * winSinStep;
+          winS = winS * winCosStep + winC * winSinStep;
+          winC = nextWinC;
+        }
+      }
+    }
+
+    // 2. Warm celesta / music-box lullaby arpeggio (Bar 5 mirrors Bar 1)
+    const pattern = <int>[0, 2, 3, 1, 2, 3, 2, 1];
+    const stepSec = 0.5;
+    final totalSteps = (totalSec / stepSec).floor();
+    for (var step = 0; step < totalSteps; step++) {
+      final bar = (step ~/ 8) % 4;
+      final stepInBar = step % 8;
+      if (stepInBar == 5 || stepInBar == 7) continue;
+      final noteFreq = chords[bar][pattern[stepInBar]] * 2.0;
+      _mixCelestaBellNote(
+        raw,
+        startSec: step * stepSec,
+        durationSec: 1.55,
+        freqHz: noteFreq,
+        amplitude: stepInBar == 0 ? 0.095 : 0.078,
+      );
+    }
+
+    // 3. Cozy warm hearth bed (deep low-pass ember rumble + gentle breathing LFO)
+    final rng = math.Random(404);
+    var lp1 = 0.0;
+    var lp2 = 0.0;
+    final lfoStep = 2.0 * math.pi / (4.0 * _sampleRate);
+    final lfoCos = math.cos(lfoStep);
+    final lfoSin = math.sin(lfoStep);
+    var lfoS = 0.0;
+    var lfoC = 1.0;
+
+    for (var i = 0; i < totalSamples; i++) {
+      final white = rng.nextDouble() * 2.0 - 1.0;
+      lp1 = lp1 * 0.985 + white * 0.015;
+      lp2 = lp2 * 0.955 + lp1 * 0.045;
+      final emberBreath = 0.72 + 0.28 * lfoS;
+      raw[i] += lp2 * 0.28 * emberBreath;
+
+      final nextLfoS = lfoS * lfoCos + lfoC * lfoSin;
+      lfoC = lfoC * lfoCos - lfoS * lfoSin;
+      lfoS = nextLfoS;
+    }
+
+    // Soft distant muffled hearth ember pops (mirrored into overlap for continuity)
+    const emberStarts = <double>[
+      0.75,
+      2.35,
+      4.15,
+      6.45,
+      8.85,
+      10.65,
+      12.90,
+      14.55,
+      16.75,
+    ];
+    for (var e = 0; e < emberStarts.length; e++) {
+      _mixPluckedWarmNote(
+        raw,
+        startSec: emberStarts[e],
+        durationSec: 0.07,
+        freqHz: 175.0 + (e % 3) * 35.0,
+        amplitude: 0.015,
+      );
+    }
+
+    // 4. Gentle evening cricket shimmer (soft nocturnal rhythmic pulse swells)
+    const cricketStarts = <double>[1.1, 3.8, 6.4, 9.2, 11.9, 14.5, 17.1];
+    for (var k = 0; k < cricketStarts.length; k++) {
+      _mixCricketShimmer(
+        raw,
+        startSec: cricketStarts[k],
+        durationSec: 0.42,
+        carrierHz: k.isEven ? 3920.0 : 4160.0,
+        amplitude: 0.012,
+      );
+    }
+
+    return _encodeCrossfadedLoopWav(
+      raw,
+      loopSec: loopSec,
+      overlapSec: overlapSec,
+    );
+  }
+
+  void _mixCelestaBellNote(
+    Float64List buffer, {
+    required double startSec,
+    required double durationSec,
+    required double freqHz,
+    required double amplitude,
+  }) {
+    final startIdx = (startSec * _sampleRate).round();
+    final count = (durationSec * _sampleRate).round();
+    final endIdx = math.min(buffer.length, startIdx + count);
+    final attackSamples = math.max(1, (0.014 * _sampleRate).round());
+
+    final omega = 2.0 * math.pi * freqHz / _sampleRate;
+    final cosStep = math.cos(omega);
+    final sinStep = math.sin(omega);
+    var s = 0.0;
+    var c = 1.0;
+
+    final decayFundStep = math.exp(-3.1 / count);
+    final decayHarmStep = math.exp(-8.5 / count);
+    final decayBellStep = math.exp(-15.0 / count);
+    var decayFund = 1.0;
+    var decayHarm = 1.0;
+    var decayBell = 1.0;
+
+    final atkStep = math.pi / attackSamples;
+    final atkCosStep = math.cos(atkStep);
+    final atkSinStep = math.sin(atkStep);
+    var atkC = 1.0;
+    var atkS = 0.0;
+
+    for (var i = startIdx; i < endIdx; i++) {
+      final local = i - startIdx;
+      double attack;
+      if (local < attackSamples) {
+        attack = 0.5 - 0.5 * atkC;
+        final nextAtkC = atkC * atkCosStep - atkS * atkSinStep;
+        atkS = atkS * atkCosStep + atkC * atkSinStep;
+        atkC = nextAtkC;
+      } else {
+        attack = 1.0;
+      }
+
+      // Chebyshev-accelerated 2nd & 3rd harmonics for warm celesta shimmer
+      final sin2 = 2.0 * s * c;
+      final sin3 = 3.0 * s - 4.0 * s * s * s;
+      final sample =
+          (0.76 * s * decayFund +
+              0.17 * sin2 * decayHarm +
+              0.07 * sin3 * decayBell) *
+          attack *
+          amplitude;
+      buffer[i] += sample;
+
+      final nextS = s * cosStep + c * sinStep;
+      c = c * cosStep - s * sinStep;
+      s = nextS;
+
+      decayFund *= decayFundStep;
+      decayHarm *= decayHarmStep;
+      decayBell *= decayBellStep;
+    }
+  }
+
+  void _mixCricketShimmer(
+    Float64List buffer, {
+    required double startSec,
+    required double durationSec,
+    required double carrierHz,
+    required double amplitude,
+  }) {
+    final startIdx = (startSec * _sampleRate).round();
+    final count = (durationSec * _sampleRate).round();
+    final endIdx = math.min(buffer.length, startIdx + count);
+    final span = math.max(1, endIdx - startIdx);
+
+    final omega = 2.0 * math.pi * carrierHz / _sampleRate;
+    final cosStep = math.cos(omega);
+    final sinStep = math.sin(omega);
+    var s = 0.0;
+    var c = 1.0;
+
+    final pulseOmega = 2.0 * math.pi * 18.0 / _sampleRate;
+    final pulseCosStep = math.cos(pulseOmega);
+    final pulseSinStep = math.sin(pulseOmega);
+    var pulseC = 1.0;
+    var pulseS = 0.0;
+
+    final winAngleStep = 2.0 * math.pi / span;
+    final winCosStep = math.cos(winAngleStep);
+    final winSinStep = math.sin(winAngleStep);
+    var winC = 1.0;
+    var winS = 0.0;
+
+    for (var i = startIdx; i < endIdx; i++) {
+      final win = 0.5 - 0.5 * winC;
+      final pulse = 0.5 + 0.5 * pulseC;
+      buffer[i] += s * win * pulse * amplitude;
+
+      final nextS = s * cosStep + c * sinStep;
+      c = c * cosStep - s * sinStep;
+      s = nextS;
+
+      final nextPulseC = pulseC * pulseCosStep - pulseS * pulseSinStep;
+      pulseS = pulseS * pulseCosStep + pulseC * pulseSinStep;
+      pulseC = nextPulseC;
+
+      final nextWinC = winC * winCosStep - winS * winSinStep;
+      winS = winS * winCosStep + winC * winSinStep;
+      winC = nextWinC;
+    }
+  }
+
   void _mixPluckedWarmNote(
     Float64List buffer, {
     required double startSec,
@@ -958,8 +1244,10 @@ class CozySoundService with WidgetsBindingObserver {
 
     final decayFundStep = math.exp(-2.8 / count);
     final decayHarmStep = math.exp(-6.5 / count);
+    final decayThirdStep = math.exp(-10.5 / count);
     var decayFund = 1.0;
     var decayHarm = 1.0;
+    var decayThird = 1.0;
 
     final atkStep = math.pi / attackSamples;
     final atkCosStep = math.cos(atkStep);
@@ -979,10 +1267,15 @@ class CozySoundService with WidgetsBindingObserver {
         attack = 1.0;
       }
 
-      // Double-angle identity: sin(2*theta) = 2 * sin(theta) * cos(theta)
+      // Double-angle & triple-angle harmonic warmth without per-sample trig
       final sin2 = 2.0 * s * c;
+      final sin3 = 3.0 * s - 4.0 * s * s * s;
       final sample =
-          (0.84 * s * decayFund + 0.16 * sin2 * decayHarm) * attack * amplitude;
+          (0.80 * s * decayFund +
+              0.16 * sin2 * decayHarm +
+              0.04 * sin3 * decayThird) *
+          attack *
+          amplitude;
       buffer[i] += sample;
 
       final nextS = s * cosStep + c * sinStep;
@@ -991,6 +1284,7 @@ class CozySoundService with WidgetsBindingObserver {
 
       decayFund *= decayFundStep;
       decayHarm *= decayHarmStep;
+      decayThird *= decayThirdStep;
     }
   }
 

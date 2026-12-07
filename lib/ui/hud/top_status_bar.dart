@@ -77,6 +77,7 @@ class TopStatusBar extends StatelessWidget {
           BgmTrack.sunnyLullaby => SolvilleIconKind.musicLullaby,
           BgmTrack.morningMeadow => SolvilleIconKind.musicMeadow,
           BgmTrack.cozyRain => SolvilleIconKind.musicRain,
+          BgmTrack.twilightFireflies => SolvilleIconKind.sparkleCompost,
           BgmTrack.off => SolvilleIconKind.musicOff,
         };
 
