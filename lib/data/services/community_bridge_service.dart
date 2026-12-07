@@ -39,7 +39,7 @@ class CommunityBridgeService {
 
   static const String channelName = 'pt.solal.solville/community';
   static const String feedbackEmail = 'solal.studios.contact@gmail.com';
-  static const String appVersionLabel = '1.8.0+14';
+  static const String appVersionLabel = '1.9.0+15';
 
   final MethodChannel _channel;
   final bool? isAndroidOverride;

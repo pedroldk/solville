@@ -2,7 +2,7 @@
 
 **App:** Solville  
 **Package ID:** `pt.solal.solville`  
-**Version:** `1.8.0+14`  
+**Version:** `1.9.0+15`  
 **Developer:** Solal Studios  
 **Category:** Simulation / Cozy Farming & Town Market (Family-Friendly, 100% Ad-Free)  
 **Supported Store Locales:** `en-US` / `en-GB`, `pt-PT`, `es-ES`, `fr-FR`, `de-DE`
@@ -288,9 +288,9 @@ KEY FEATURES
 
 ---
 
-## 4. What's New / Release Notes (`v1.8.0+14` & Next Update Template)
+## 4. What's New / Release Notes (`v1.9.0+15` & Next Update Template)
 
-### Google Play "What's New" — `v1.8.0+14` (≤ 500 chars per locale)
+### Google Play "What's New" — `v1.9.0+15` (≤ 500 chars per locale)
 
 - **EN (388 / 500 chars):**
   > 🌻 Welcome Mayor Sunny's Interactive Guide! New step-by-step coaching helps new farmers master harvesting, market stalls & 3-tap combos.  
